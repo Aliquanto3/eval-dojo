@@ -28,6 +28,8 @@ from pathlib import Path
 COMMANDES: list[list[str]] = [
     ["uv", "run", "ruff", "check", "."],
     ["uv", "run", "ruff", "format", "--check", "."],
+    # Suite pytest tant qu'elle tient en quelques secondes (arbre d'imports AD-1 compris).
+    ["uv", "run", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider"],
 ]
 MAX_LIGNES_PAR_COMMANDE = 40
 

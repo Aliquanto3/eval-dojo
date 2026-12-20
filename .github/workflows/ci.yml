@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.12.23"
+
+      - name: Lockfile à jour
+        run: uv lock --check
+
+      - name: Installation (strictement depuis uv.lock)
+        run: uv sync --locked
+
+      - name: Ruff (lint)
+        run: uv run ruff check
+
+      - name: Ruff (format)
+        run: uv run ruff format --check
+
+      - name: Pytest (dont arbre d'imports AD-1 et lockfile)
+        run: uv run pytest -q --tb=short
+
+      - name: Alembic — une seule tête et montée depuis une base vide
+        env:
+          EVALDOJO_DATA_DIR: ${{ runner.temp }}/evaldojo-ci
+        run: |
+          uv run python -c "from evaldojo.adapters.db.migrations import script_heads; heads = script_heads(); print('têtes :', heads); assert len(heads) == 1, heads"
+          uv run evaldojo migrate
+          uv run evaldojo migrate
+          uv run evaldojo backup

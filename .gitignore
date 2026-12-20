@@ -33,3 +33,6 @@ Thumbs.db
 
 # Etat d'outillage
 .claude/cost-kit/.blocages
+
+# Données locales (EVALDOJO_DATA_DIR par défaut)
+/data/
