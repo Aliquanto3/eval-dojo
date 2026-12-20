@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from alembic import context
 
-# Le schéma métier (story 8.2) branchera ici les métadonnées des modèles.
-target_metadata = None
+from evaldojo.adapters.db.schema import metadata
+
+target_metadata = metadata
 
 
 def run_migrations_online() -> None:

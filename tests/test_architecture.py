@@ -225,3 +225,152 @@ def test_domain_metrics_is_pure() -> None:
             assert not any(_within(imported, banned) for banned in THIRD_PARTY_BANNED_IN_CORE), (
                 f"{path.name} importe {imported}"
             )
+
+
+# --- AD-6 : seul app.ingest écrit les neuf tables de mesure -------------------------------
+
+MEASURE_WRITER_MODULE = "evaldojo.adapters.db.measure_store"
+SQL_WRITE_CONSTRUCTS = (
+    "sqlalchemy.insert",
+    "sqlalchemy.update",
+    "sqlalchemy.delete",
+    "sqlalchemy.dialects.sqlite.insert",
+)
+
+
+def _writer_methods() -> set[str]:
+    from evaldojo.ports.measure_store import MeasureWriter
+
+    return {name for name in vars(MeasureWriter) if name.startswith("add_")}
+
+
+def measure_write_violations(sources: dict[str, str]) -> list[str]:
+    """Entorses à AD-6 dans ``module -> code source``.
+
+    Un appel à une méthode de ``MeasureWriter`` hors de ``evaldojo.app.ingest``, ou une
+    construction SQL d'écriture hors du dépôt ``adapters.db.measure_store``.
+    """
+    methods = _writer_methods()
+    violations = []
+    for module, source in sources.items():
+        tree = ast.parse(source)
+        if not _within(module, "evaldojo.app.ingest"):
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call):
+                    func = node.func
+                    name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+                    if name in methods:
+                        violations.append(f"{module} appelle {name}")
+        if module != MEASURE_WRITER_MODULE:
+            imported = _imports_of_tree(tree)
+            for construct in SQL_WRITE_CONSTRUCTS:
+                if construct in imported:
+                    violations.append(f"{module} importe {construct}")
+            for node in ast.walk(tree):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in {"insert", "update", "delete"}
+                    and isinstance(node.func.value, ast.Attribute)
+                    and isinstance(node.func.value.value, ast.Name)
+                    and node.func.value.value.id == "schema"
+                ):
+                    violations.append(f"{module} écrit {node.func.value.attr}")
+    return violations
+
+
+def _imports_of_tree(tree: ast.AST) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found.add(node.module)
+            found.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return found
+
+
+def test_only_app_ingest_writes_measure_tables() -> None:
+    assert {"add_verdicts", "add_import_batch", "add_labels"} <= _writer_methods()
+    sources = {
+        _module_name(path): path.read_text(encoding="utf-8")
+        for path in sorted(PACKAGE.rglob("*.py"))
+    }
+    assert "evaldojo.app.ingest" in sources
+    assert measure_write_violations(sources) == []
+
+
+@pytest.mark.parametrize(
+    ("module", "source"),
+    [
+        ("evaldojo.web.app", "store.add_verdicts(rows)"),
+        ("evaldojo.cli", "writer.add_import_batch(batch)"),
+        ("evaldojo.app.judge_exercise", "store.add_verdicts([v])"),
+        ("evaldojo.adapters.ingest.bench", "from sqlalchemy import insert"),
+        ("evaldojo.adapters.db.reports", "connection.execute(schema.verdict.delete())"),
+    ],
+)
+def test_measure_write_rule_catches_violations(module: str, source: str) -> None:
+    assert measure_write_violations({module: source}) != []
+
+
+@pytest.mark.parametrize(
+    ("module", "source"),
+    [
+        ("evaldojo.app.ingest", "store.add_verdicts(rows)"),
+        ("evaldojo.app.ingest.bench", "store.add_import_batch(batch)"),
+        (MEASURE_WRITER_MODULE, "from sqlalchemy import insert\nschema.verdict.insert()"),
+        ("evaldojo.adapters.db.reports", "from sqlalchemy import select"),
+    ],
+)
+def test_measure_write_rule_accepts_allowed_code(module: str, source: str) -> None:
+    assert measure_write_violations({module: source}) == []
+
+
+# --- Identifiants uuid7 et dates UTC --------------------------------------------------------
+
+FORBIDDEN_ID_AND_CLOCK_NAMES = {"uuid1", "uuid3", "uuid4", "uuid5", "utcnow", "utcfromtimestamp"}
+
+
+def test_ids_are_uuid7_and_clocks_are_utc() -> None:
+    for path in _python_sources():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        rel = path.relative_to(ROOT).as_posix()
+        names = _calls_and_names(path)
+        assert names.isdisjoint(FORBIDDEN_ID_AND_CLOCK_NAMES), rel
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in {"now", "today"}
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id in {"datetime", "date"}
+            ):
+                assert node.args or node.keywords, f"{rel} : {node.func.attr}() sans fuseau"
+
+
+def test_created_rows_get_uuid7_and_dates_are_stored_as_utc_iso() -> None:
+    import dataclasses
+    import uuid
+
+    from evaldojo.adapters.db import schema
+    from evaldojo.domain import measure
+    from evaldojo.domain.ids import new_id
+
+    created = (
+        measure.ImportBatch,
+        measure.JudgmentManifest,
+        measure.Verdict,
+        measure.Label,
+        measure.Annotation,
+        measure.CalibrationReport,
+    )
+    for record in created:
+        id_field = {field.name: field for field in dataclasses.fields(record)}["id"]
+        assert id_field.default_factory is new_id, record.__name__
+    assert uuid.UUID(new_id()).version == 7
+
+    for table in schema.metadata.tables.values():
+        for column in table.columns:
+            if column.name.endswith("_at"):
+                assert isinstance(column.type, schema.UtcDateTime), f"{table.name}.{column.name}"
