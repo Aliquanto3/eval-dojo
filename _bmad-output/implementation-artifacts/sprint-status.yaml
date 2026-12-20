@@ -71,7 +71,7 @@ development_status:
   epic-10: in-progress
   10-1-importer-les-rejeux-du-banc-au-rang-n: backlog
   10-2-calculer-le-bruit-de-test-retest-d-un-juge: done
-  10-3-afficher-un-écart-à-côté-de-son-bruit: in-progress
+  10-3-afficher-un-écart-à-côté-de-son-bruit: done
   10-4-consulter-la-stabilité-des-juges-d-une-campagne: backlog
   10-5-exercice-mesurer-le-bruit-d-opus-et-défendre-l-écart-minimal: backlog
   epic-10-retrospective: optional

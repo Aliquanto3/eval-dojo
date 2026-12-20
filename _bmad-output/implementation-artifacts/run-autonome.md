@@ -117,3 +117,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:35 · 8.2 · fusion · PR #16 MERGED · 7892a78
 - 2026-12-21 00:35 · 8.2 · décision · lecteurs de la base (latest_complete_commit, verdicts_for_metrics, replay_passes) dans adapters.db, seul module autorisé à importer le schéma (AD-6 durci) · 7892a78
 - 2026-12-21 00:35 · 8.3 · dev · lancé (dev-story Opus, worktree s8.3, branche story/8.3-import-bench) · 7892a78
+- 2026-12-21 00:37 · 10.3 · review · bonne pour fusion, 3 Important corrigés (seuil arrondi vers le haut, NaN refusé, −0,00) ; CI verte run 50695460773 · 66d073f
+- 2026-12-21 00:37 · 10.3 · fusion · PR #17 MERGED · 7154e31
+- 2026-12-21 00:37 · 10.3 · décision · NaN ou infini dans un écart ou un bruit : erreur explicite, pas « non interprétable » (AD-8, AD-15) ; unité portée explicitement par Noise/Delta reportée à 10.4 ou à l'epic 4 · 7154e31
