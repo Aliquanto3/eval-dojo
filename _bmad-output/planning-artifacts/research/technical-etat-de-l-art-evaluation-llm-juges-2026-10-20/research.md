@@ -11,7 +11,7 @@ claims_verified: 10
 claims_unverified: 3
 claims_disputed: 2
 created: '2026-10-20'
-updated: '2026-10-20'
+updated: '2026-12-20'
 ---
 
 # Recherche technique : état de l'art de l'évaluation d'IA générative pour EvalDojo
@@ -19,6 +19,8 @@ updated: '2026-10-20'
 **Décision servie :** construire le module 1 « Mesurer la mesure » (choix du jeu de données annoté par plusieurs humains et des métriques de validation d'un juge), cadrer les modules suivants (RAG, fine-tuning, pédagogie, dérive), choisir un juge Azure Foundry pour novembre, et repérer les certifications utiles.
 
 **Méthode :** 7 dimensions, 15 assistants de recherche (Sonnet, puis Opus pour les compléments), 2 à 3 tours par dimension, toutes sources consultées le 2026-10-20. Confiance par affirmation : haute (vérifiée, source primaire récente), moyenne (une source crédible), basse (secondaire, ancienne ou contestée). Digests bruts dans `digests/`, journal dans `.memlog.md`.
+
+> **Mise à jour du 2026-12-20.** Les affirmations périmées ont été revérifiées et les nouveautés d'août à décembre 2026 balayées : voir « Mise à jour du 2026-12-20 » avant les sources. Point principal : `gpt-4.1-mini`, recommandé comme juge Foundry (R4), est déprécié et sera retiré le 2027-04-14. Le reste de la synthèse tient.
 
 ## Synthèse
 
@@ -424,6 +426,53 @@ Les preuves contraires sont intégrées dans les sections, aucune passe red team
 | Prix et date de retrait d'AI-102 ; prix d'AI-300 en France ; détail de l'IAPP AIGP ; poids réel de la section Databricks | Pages officielles par pays ou support |
 | Textes intégraux des sources pédagogiques et de Krippendorff, Landis & Koch, Feinstein & Cicchetti | Lecture en bibliothèque ou par DOI avant de citer dans le contenu du cours |
 
+## Mise à jour du 2026-12-20
+
+**Pourquoi cette mise à jour.** Deux mois après la recherche, 10 affirmations avaient dépassé leur durée de validité. Elles ont été revérifiées en trois groupes : Foundry, réglementation et certifications, études et outils. Un balayage indépendant a aussi cherché ce qui est apparu entre août et décembre 2026, qu'une simple revérification ne montre pas. Quatre assistants de recherche ont travaillé dessus (Sonnet pour les trois groupes, Opus pour le balayage), toutes les sources ont été consultées le 2026-12-20. Leurs digests portent le préfixe `digests/refresh-2026-12-20-`. Les affirmations hors de ce périmètre gardent leur statut.
+
+### Ce qui change pour EvalDojo
+
+1. **Avertissement : la recommandation R4 sur le juge Foundry ne tient plus en l'état.** `gpt-4.1-mini` est passé au statut « Deprecated ». Son retrait est fixé au 2027-04-14, avec `gpt-6-luna` comme remplaçant en Global et Data Zone, et `gpt-5-mini` en déploiement régional [143]. D'après la politique de cycle de vie, un modèle déprécié reste utilisable par les clients existants seulement. Un nouvel abonnement ne pourrait donc plus le déployer [147] ; cette dernière conséquence est une déduction, pas une phrase explicite de la documentation. Les autres candidats restent en Data Zone EU, avec un retrait entre juillet et octobre 2027 [142][143]. La famille GPT-6 est arrivée en Data Zone EU [142]. Son tableau de support affiche `temperature` et `logprobs` pour les huit versions, mais le texte de la même page dit « sauf GPT-6 Astra » [144]. La contradiction a été constatée dans le navigateur le 2026-12-20 : seul un appel de test tranchera. Mistral-Large-3 est en Data Zone EU, mais au statut « Preview », sans date de retrait [143] : il fait un mauvais second juge de production. Aucun artefact aval n'a encore consommé R4. Les étapes à venir qui en dépendent sont la forge de reprise (point « juge Foundry ») et l'architecture (fournisseur interchangeable).
+2. **Le marché des outils se concentre.** OpenAI a racheté Promptfoo [187] ; l'annonce ne dit rien de la licence, à vérifier sur le dépôt. Dynatrace a annoncé le rachat d'Arize (Phoenix), mais la clôture n'est pas confirmée [186]. OpenAI a fermé son service Evals le 2026-11-30 et son fine-tuning en libre-service le 2026-12-15 [199]. Patronus a retiré sa plateforme et ses juges Lynx, GLIDER et Percival, à une date non indiquée [200]. Le module fine-tuning ne peut donc pas s'appuyer sur ces services, et l'architecture doit garder les outils d'évaluation remplaçables.
+3. **La question ouverte sur l'alignement juge/humain est tranchée.** MLflow propose `judge.align()` [184] et LangSmith propose « Align Evals » avec des exemples few-shot [189]. Phoenix documente seulement une méthode, outillée dans sa version commerciale [188]. Aucune fonction native n'a été trouvée dans Promptfoo ni DeepEval, mais ce point repose sur des résultats de recherche, pas sur leur documentation. Ces outils fournissent une matière d'exercice pour le module 1 : valider un juge que l'outil a « aligné ».
+4. **Le fil rouge du module 1 sort renforcé.** Aucune des quatre études sur lesquelles il repose n'a été contredite (voir le tableau ci-dessous). Plusieurs travaux récents vont dans le même sens :
+   - la rubrique est une variable : ses défauts font varier le juge, les juges se trompent ensemble, et des humains changent 8,6 % de leurs verdicts quand ils rejugent [190] ;
+   - il faut auditer la « règle » humaine avant de calibrer le juge, avec une issue qui peut être un refus ou une abstention [191] ;
+   - la forme de l'échelle et le sens des ancres changent les notes du juge [195][196].
+5. **La dérive (R7) gagne une matière concrète.** Un travail montre comment certifier une nouvelle version d'évaluateur avec peu d'étiquettes [197]. Un autre recalibre en boucle la consigne d'un juge [198]. Ils sont à verser à la forge de reprise.
+6. **Pour le fine-tuning**, le gain mesuré dépend souvent de la règle de mesure : deux versions d'une rubrique donnent des modèles LoRA qui divergent sur 74,8 % des items, dans un seul cas industriel [201]. Quand les rubriques servent de récompense, le choix du juge façonne le modèle entraîné, et la structure des erreurs du vérificateur compte plus que leur taux [202][203].
+7. **L'évaluation d'agents prend de la place.** Elle n'était pas dans le concept initial, et la forge de reprise devra dire si elle y entre :
+   - à modèle fixe, changer seulement le harnais d'un agent fait varier le score jusqu'à 29,9 points [193][194] ;
+   - il existe des méthodes pour localiser l'agent qui introduit une erreur de citation [204], et des simulateurs d'utilisateurs calibrés sur les résultats réels [205] ;
+   - côté outils : Transect et l'arrêt optimal des essais (UK AISI) [206][208], le flux « traces, puis annotation, puis jeu de référence » chez Microsoft et Google [209][210], et le format ouvert de traces ATIF v2.0 [211].
+8. **Réglementation.** Le Digital Omnibus est adopté : règlement (UE) 2026/1744, publié au JO le 2026-07-24 [161]. L'échéance du 2 septembre 2027 pour les lignes directrices de l'article 72 tient. Les obligations sur les systèmes à haut risque s'appliquent au 2 décembre 2027 (annexe III) et au 2 août 2028 (annexe I) [161][162]. Aucun modèle de plan de surveillance n'est encore publié. Il existe une première norme harmonisée, EN 18286 (système de management de la qualité, surveillance comprise) [169][212]. ISO/IEC TS 42119-3, sur la vérification et la validation, ne repose que sur une source tierce [213].
+9. **Certifications.** AI-300 est inchangé : domaine « GenAI QA and observability » à 10-15 %, en anglais seulement [165]. AI-102 a été retiré le 2026-06-30 au profit d'AI-103 [167]. Le désaccord sur Databricks est levé : la section évaluation pèse bien 12 % [163][164]. AWS AIP-C01 est toujours proposé [168].
+10. **Aucun nouveau jeu d'évaluation en français** n'a été trouvé dans la période. R1 et R2 restent valables.
+
+### Verdicts par affirmation
+
+| Affirmation | Octobre 2026 | Décembre 2026 | Verdict |
+|---|---|---|---|
+| [81] Claude dans Foundry | Sweden Central en Global Standard seulement, pas de Data Zone EU | Inchangé ; Data Zone Standard ouverte aux Amériques seulement [140] | confirmée |
+| [82] Modèles OpenAI en Data Zone EU | gpt-4.1-mini, gpt-5-mini, gpt-5.4-mini et gpt-5.5, France Central incluse | Toujours vrai. Ajout de gpt-5.6, de la famille GPT-6 et de Mistral (en Preview). gpt-4.1-mini est déprécié, retrait le 2027-04-14 [142][143] | **modifiée, porte une décision** |
+| [85] Ni `temperature` ni `logprobs` sur GPT-5.x, sauf GPT-6 Astra | Seul GPT-6 Astra les accepte | Toujours rien sur GPT-5.x, rien de documenté avec `reasoning_effort=none`. Le tableau donne les deux paramètres aux huit GPT-6, le texte dit le contraire [144] | modifiée |
+| [88] Prix en Data Zone EU | Tracker tiers | Valeurs identiques dans l'API officielle Azure Retail Prices [145] | confirmée, désormais de source officielle |
+| [131] AI Act, art. 72(3) | Échéance au 2 septembre 2027, Digital Omnibus | Omnibus adopté (règlement 2026/1744) ; échéance inchangée [161] | confirmée |
+| [107] Poids de l'évaluation chez Databricks | Contesté (12 % ou non publié) | 12 % dans le guide de mars et sur la page officielle ; un guide d'août 2026 existe [163][164] | renversée : le désaccord est levé |
+| [30] Alt-test | v4, 2025-08 | Toujours v4, publié à ACL 2025, aucune critique trouvée [170][171] | confirmée |
+| [23] Thakur, « Judging the Judges » | π de Scott, accord brut non discriminant | v6 du 2025-08-18, rien de contradictoire [172] | confirmée |
+| [44] RAGAS à 66,9 % sur HaluBench | Seule mesure indépendante | Aucune nouvelle évaluation de RAGAS, DeepEval, TruLens ou Foundry face à des humains | confirmée, absence de preuve maintenue |
+| [52] Clarke & Dietz | v2, critique de la circularité | v3 du 2026-01-19, non relue. TREC RAG 2025 rapporte un faible accord par jugement (κ ≤ 0,21), mais des classements proches [173][174] | nuancée |
+| [43] Vitalité des outils | Tous actifs | Tous actifs. RAGAS a déménagé et publié sa 0.4.4 le 2026-11-14 [178]. Promptfoo et Phoenix ont été rachetés [186][187] | modifiée |
+
+### Restes non vérifiés
+
+- `logprobs` sur `gpt-4.1-mini`, et comportement réel des GPT-6 : il faut un appel de test sur un déploiement.
+- Prix des modèles GPT-6 en Data Zone EU : non relevés.
+- Contenu de la v3 de Clarke & Dietz, et poids de la section évaluation dans le guide Databricks d'août 2026 (PDF illisible).
+- Statut exact de certaines fonctions annoncées par Microsoft à Ignite 2026 [209].
+- Angles non balayés : journaux de version des outils commerciaux, actes complets d'EMNLP et de NeurIPS 2026.
+
 ## Sources
 
 | [n] | Constat appuyé | Éditeur | Publication | Consulté | Confiance |
@@ -540,6 +589,53 @@ Les preuves contraires sont intégrées dans les sections, aucune passe red team
 | [130] | Pratiques de production : 1-5 % du trafic, 95 % ± 2 %, cartes de contrôle | [Tian Pan, Continuous Production Eval](https://tianpan.co/blog/2026-05-04-continuous-production-eval-statistical-quality-monitoring-llm-traffic) et extrait State Farm Engineering | 2026-05 | 2026-10-20 | basse |
 | [131] | AI Act art. 72 : haut risque ; lignes directrices au plus tard le 2 sept. 2027 | [Commission européenne, AI Act Service Desk](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-72) | consolidé 2026-07-27 | 2026-10-20 | haute |
 | [132] | NIST AI RMF MANAGE 4.1 | [NIST AIRC, Playbook Manage](https://airc.nist.gov/AI_RMF_Knowledge_Base/Playbook/Manage) | non datée | 2026-10-20 | moyenne |
+| [140] | Claude : Global Standard UE à Sweden Central seulement, Data Zone Amériques seulement | [Microsoft Learn, Models from partners and community](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-from-partners) | MàJ 2026-12-16 | 2026-12-20 | haute |
+| [142] | Modèles en Data Zone EU (GPT-5.x, GPT-6, Mistral) | [Microsoft Learn, Region availability](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability) | MàJ affichée 2026-10-19 (contenu plus récent) | 2026-12-20 | haute |
+| [143] | Retraits : gpt-4.1-mini 2027-04-14, gpt-5-mini 2027-07-13, gpt-5.4-mini 2027-09-21, gpt-5.5 2027-10-26 ; Mistral en Preview | [Microsoft Learn, Model retirement schedule](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule) | MàJ 2026-12-16 | 2026-12-20 | haute |
+| [144] | GPT-5.x sans temperature ni logprobs ; tableau GPT-6 contradictoire avec le texte | [Microsoft Learn, Reasoning models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning) | MàJ 2026-12-16 | 2026-12-20 | haute (page contradictoire) |
+| [145] | Prix officiels Data Zone, région francecentral | [Microsoft, Azure Retail Prices API](https://prices.azure.com/api/retail/prices) | tarifs effectifs 2026-03 à 2026-05 | 2026-12-20 | haute |
+| [147] | Un modèle déprécié reste réservé aux clients existants | [Microsoft Learn, Model lifecycle and support policy](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirements) | MàJ 2026-12-16 | 2026-12-20 | haute (application à gpt-4.1-mini déduite) |
+| [161] | Digital Omnibus adopté : règlement (UE) 2026/1744 | [EUR-Lex, règlement 2026/1744](https://eur-lex.europa.eu/eli/reg/2026/1744/oj) | JO 2026-07-24 | 2026-12-20 | haute |
+| [162] | Dates d'application haut risque ; pas de modèle de plan de surveillance publié | Synthèses juridiques (Jones Walker, Gibson Dunn, Usercentrics, CSA), par recherche web | 2026 | 2026-12-20 | moyenne |
+| [163] | Databricks : section 6 « Evaluation and Monitoring » à 12 % | [Databricks, exam guide Mar26](https://www.databricks.com/sites/default/files/2026-03/Databricks-Certified-Generative-AI-Engineer-Associate-Exam-Guide-Mar26.pdf) | 2026-03-18 | 2026-12-20 | moyenne (PDF illisible à la relecture ; [164] donne aussi 12 %) |
+| [164] | Databricks : 12 %, 200 USD, 2 ans ; guide d'août 2026 | [Databricks, page de certification](https://www.databricks.com/learn/certification/genai-engineer-associate) | 2026 | 2026-12-20 | moyenne |
+| [165] | AI-300 : GenAI QA and observability 10-15 %, anglais seulement | [Microsoft Learn, study guide AI-300](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/ai-300) | MàJ 2026-11-30 | 2026-12-20 | haute |
+| [167] | AI-102 retiré le 2026-06-30, remplacé par AI-103 | [Microsoft Learn, Retired certification exams](https://learn.microsoft.com/en-us/credentials/retired-certification-exams) | non datée | 2026-12-20 | moyenne (extrait de recherche) |
+| [168] | AWS AIP-C01 toujours proposé, 300 USD | [AWS, Certified Generative AI Developer – Professional](https://aws.amazon.com/certification/certified-generative-ai-developer-professional/) | non datée | 2026-12-20 | moyenne |
+| [169] | EN 18286, première norme harmonisée de l'AI Act | [EUR-Lex, décision d'exécution 2026/2274](https://eur-lex.europa.eu/eli/dec_impl/2026/2274/oj) | JO 2026-10-14 | 2026-12-20 | haute |
+| [170] | Alt-test : toujours en v4 | [Calderon et al., arXiv 2501.10970](https://arxiv.org/abs/2501.10970) | v4 2025-08-08 | 2026-12-20 | haute |
+| [171] | Alt-test publié à ACL 2025 | [ACL Anthology, 2025.acl-long.782](https://aclanthology.org/2025.acl-long.782) | 2025 | 2026-12-20 | moyenne (page non ouverte) |
+| [172] | Judging the Judges : v6, rien de contradictoire | [Thakur et al., arXiv 2406.12624](https://arxiv.org/abs/2406.12624) | v6 2025-08-18 | 2026-12-20 | haute |
+| [173] | Clarke & Dietz : v3 | [Clarke & Dietz, arXiv 2412.17156](https://arxiv.org/abs/2412.17156) | v3 2026-01-19 | 2026-12-20 | moyenne (v3 non relue) |
+| [174] | TREC RAG 2025 : κ ≤ 0,21 par jugement, τ élevés entre runs | [Upadhyay et al., arXiv 2603.09891](https://arxiv.org/abs/2603.09891) | 2026-03-10 | 2026-12-20 | moyenne |
+| [178] | RAGAS : nouveau dépôt, release 0.4.4 le 2026-11-14 | [GitHub, vibrantlabsai/ragas](https://github.com/vibrantlabsai/ragas) | 2026-11-14 | 2026-12-20 | haute |
+| [184] | MLflow : `judge.align()` | [MLflow, Judge Alignment](https://mlflow.org/docs/latest/genai/eval-monitor/scorers/llm-judge/alignment/) | 2026 | 2026-12-20 | haute |
+| [186] | Rachat d'Arize par Dynatrace annoncé, clôture non confirmée | [Moor Insights, Dynatrace–Arize](https://moorinsightsstrategy.com/field-notes/dynatrace-arize-acquisition/) | 2026-08 | 2026-12-20 | moyenne |
+| [187] | Rachat de Promptfoo par OpenAI (licence non mentionnée par l'annonce) | [OpenAI, rachat de Promptfoo](https://openai.com/blog/openai-to-acquire-promptfoo) | 2026-03-09 | 2026-12-20 | haute |
+| [188] | Phoenix : méthode d'alignement juge/humain documentée | [Arize, Measuring human–LLM judge alignment](https://arize.com/blog/measuring-human-llm-judge-alignment/) | 2026 | 2026-12-20 | moyenne |
+| [189] | LangSmith : évaluateurs few-shot (Align Evals) | [LangChain, Few-shot evaluators](https://docs.langchain.com/langsmith/create-few-shot-evaluators) | 2026 | 2026-12-20 | moyenne |
+| [190] | La rubrique comme variable ; 8,6 % de verdicts humains changés au re-jugement | [Li et al., arXiv 2612.22475](https://arxiv.org/abs/2612.22475) | 2026-12-14 | 2026-12-20 | moyenne (prépublication) |
+| [191] | Auditer le benchmark humain avant de calibrer le juge | [Ghajari et al., The Ruler and the Judge, NeurIPS 2026](https://neurips.cc/virtual/2026/poster/139474) | 2026-12 | 2026-12-20 | moyenne |
+| [193] | Le harnais fait varier le score d'un agent jusqu'à 29,9 points | [Hugging Face, Agentic evals](https://huggingface.co/blog/agentic-evals) | 2026-11-23 | 2026-12-20 | moyenne |
+| [194] | Règles de rapport pour évaluer des agents sur le Hub | [Hugging Face, Evaluating agents entirely on the Hub](https://huggingface.co/blog/agent-evals-on-the-hub) | 2026-11-28 | 2026-12-20 | moyenne |
+| [195] | La topologie de l'échelle change les notes du juge | [Kim et al., arXiv 2611.26077](https://arxiv.org/abs/2611.26077) | 2026-11-19 | 2026-12-20 | moyenne (prépublication) |
+| [196] | Biais de sens de l'échelle (EACL 2027 Findings) | [Kim et al., arXiv 2611.25588](https://arxiv.org/abs/2611.25588) | 2026-11-19 | 2026-12-20 | moyenne |
+| [197] | Certifier une nouvelle version d'évaluateur avec peu d'étiquettes | [Mondal et al., arXiv 2609.32267](https://arxiv.org/abs/2609.32267) | 2026-09-26 | 2026-12-20 | moyenne (prépublication) |
+| [198] | PromptOps : recalibrer en boucle la consigne d'un juge | [Kleinkop et al., arXiv 2611.07123](https://arxiv.org/abs/2611.07123) | 2026-11-04 | 2026-12-20 | moyenne (prépublication) |
+| [199] | OpenAI ferme Evals (2026-11-30) et le fine-tuning en libre-service (2026-12-15) | [OpenAI, Deprecations](https://developers.openai.com/api/docs/deprecations) | 2026 | 2026-12-20 | haute |
+| [200] | Patronus retire sa plateforme et ses juges Lynx, GLIDER, Percival | [Patronus AI, documentation](https://docs.patronus.ai/) | non datée | 2026-12-20 | moyenne |
+| [201] | Deux versions de rubrique : modèles LoRA divergents sur 74,8 % des items | [Xin & Chen, arXiv 2612.16742](https://arxiv.org/abs/2612.16742) | 2026-12-10 | 2026-12-20 | basse (un seul cas industriel) |
+| [202] | Rubriques comme récompense : le juge façonne le modèle entraîné | [Liu et al., arXiv 2610.21179](https://arxiv.org/abs/2610.21179) | 2026-10-15 | 2026-12-20 | moyenne (prépublication) |
+| [203] | Bruit des vérificateurs en RLVR : la structure des erreurs compte plus que leur taux | [Gupta & Joshi, arXiv 2610.17824](https://arxiv.org/abs/2610.17824) | 2026-10-13 | 2026-12-20 | moyenne (synthèse) |
+| [204] | Localiser l'agent fautif dans une recherche documentaire multi-agents | [Hirsch et al., arXiv 2608.24306 (EMNLP 2026)](https://arxiv.org/abs/2608.24306) | 2026-08-25 | 2026-12-20 | moyenne |
+| [205] | Simulateurs d'utilisateurs calibrés sur les résultats réels | [Kantharuban & Mueller, arXiv 2610.02460](https://arxiv.org/abs/2610.02460) | 2026-10-01 | 2026-12-20 | moyenne (prépublication) |
+| [206] | Transect : relire les traces d'agents et les désaccords entre juges | [UK AISI, Transect](https://www.aisi.gov.uk/blog/transect-making-large-scale-agentic-evaluations-easier-to-understand) | 2026-10-07 | 2026-12-20 | haute |
+| [208] | Arrêt optimal bayésien : 57 à 97 % d'essais économisés | [UK AISI, Optimal stopping](https://www.aisi.gov.uk/blog/optimal-stopping-spending-evaluation-compute-where-it-counts) | 2026-08-27 | 2026-12-20 | haute |
+| [209] | Foundry : annotation humaine de traces, rubriques depuis un jeu de référence | [Microsoft, Ignite 2026 Book of News](https://news.microsoft.com/events/ignite/2026/book-of-news/) | 2026-11 | 2026-12-20 | basse (statut des fonctions non confirmé) |
+| [210] | Google agent-eval : des traces au jeu de référence | [Google Developers Blog, Evaluating AI agents](https://developers.googleblog.com/evaluating-ai-agents-moving-past-the-vibe-check/) | 2026-10-15 | 2026-12-20 | moyenne |
+| [211] | ATIF v2.0, format ouvert de trajectoires d'agents | [Google Open Source Blog, ATIF v2.0](https://opensource.googleblog.com/2026/12/one-open-format-for-ai-agent-trajectories-why-were-building-atif-v2-0-with-harbor.html) | 2026-12-18 | 2026-12-20 | moyenne (adoption annoncée par les auteurs) |
+| [212] | EN 18286, première norme harmonisée de l'AI Act | [Orrick, First Harmonised Technical Standard](https://www.orrick.com/en/Insights/2026/10/First-Harmonised-Technical-Standard-Published-Under-the-EU-AI-Act) | 2026-10-27 | 2026-12-20 | moyenne |
+| [213] | ISO/IEC TS 42119-3 : vérification et validation | [Genorma, ISO/IEC TS 42119-3:2026](https://genorma.com/en/standards/iso-iec-ts-42119-3-2026) | 2026-12 (source tierce) | 2026-12-20 | basse |
 
 ## Carte de péremption
 
@@ -561,3 +657,15 @@ Calculée par `recon_kit.py staleness` à partir de la date de chaque page (fen�
 | [7] HelpSteer3 : 818 items FR, sélection des notes | jeu de données | 2025-10 | 2027-10-01 | à jour |
 
 Première échéance utile : **début novembre 2026**, au branchement de Foundry. Revérifier alors catalogue, régions, prix et paramètres du juge (refresh ciblé de la section 5).
+
+### État au 2026-12-20
+
+Les 10 affirmations échues ont été revérifiées le 2026-12-20 (voir « Mise à jour du 2026-12-20 »). Prochaines échéances :
+
+| Affirmation | Classe | À revérifier le |
+|---|---|---|
+| [142][143][144][145] Catalogue Data Zone EU, retraits, paramètres, prix | région, capacité, prix | 2027-01-20, et avant tout choix de juge |
+| [143] Retrait de `gpt-4.1-mini` | capacité | échéance ferme le 2027-04-14 |
+| [161][169] AI Act : lignes directrices de l'art. 72, normes harmonisées | réglementaire | 2027-03-20 |
+| [165][163][164] AI-300, Databricks | certification | 2027-06-20 |
+| [190] à [213] Nouveautés août-décembre 2026 | landscape (proche de l'IA) | 2027-03-20 |
