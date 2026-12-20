@@ -104,6 +104,18 @@ Quatre rôles, qui n'ont ni les mêmes risques ni les mêmes contraintes. Un mê
 - Les blueprints d'AWS AIP-C01 (domaine 5, le plus explicite), de Databricks (section 6, 12 %, sur MLflow) et d'AI-300 servent de **grille de couverture**.
 - Une certification ne se passe que si le marché visé la demande : choix **à Anaël**, au moment de cibler des employeurs, d'après leur cloud.
 
+## 7. Pistes de la veille concurrentielle (ajout du 2026-12-20)
+
+Source : `docs/veille-concurrence-2026-12-20.md` et `docs/pistes-veille.md` (vague du 2026-12-20). Les outils du marché ne remplacent pas le cours : ils en deviennent l'objet d'étude.
+
+| Piste | Module | Premier lot | Contenu retenu |
+|---|---|---|---|
+| **1. Accord brut, τ, kappa, TPR/TNR** | 1 | Oui | Sur les mêmes étiquettes précalculées, l'apprenant calcule le score d'alignement de LangSmith (accord brut), le Kendall τ de Kiln, puis le kappa et le couple TPR/TNR, et explique l'écart. Données : **pilote du banc d'abord** (88 % de « vrai » : un juge qui dit toujours « vrai » a 88 % d'accord brut et un kappa nul), puis MT-Bench. Point de cours : sur des étiquettes binaires, le τ-b se ramène au coefficient phi. Aucun outil intégré |
+| **2. Carte « quel outil pour quel geste »** | Chaque module | Carte du module 1 et gabarit | Pour chaque geste du module : l'outil, ce qu'il calcule vraiment, son état (actif, racheté, abandonné, date du relevé) et un mini-exercice précalculé. Module 1 : LangSmith « Align Evaluator », Kiln « Compare Judges ». Les cartes des modules 2 à 6 arrivent avec leur module |
+| **3. Écran d'annotation pour l'open coding** | 2, réutilisé au 6 | Non | Verdict binaire, critique écrite, regroupement en modes d'échec. Module 2 sur les réponses du banc, module 6 sur les traces d'`agent-cost-kit`. **Dès le premier lot**, le format d'une annotation est fixé (unité, verdict binaire, critique, annotateur, version de grille, date) : les annotateurs du jeu français étiquettent dans un tableur et leurs étiquettes s'importent sans conversion |
+| **4. Visionneuse de verdict** | 1 | Oui | En lecture seule, sur les verdicts précalculés : prompt, sortie, justification du juge, modèle daté, hash du prompt, version de grille et fiche d'instrument sur un seul écran. Sert au diagnostic de cas sur le pilote et à la leçon « le harnais fait partie de l'instrument ». Si un champ manque à l'import, il s'affiche « absent » et devient une demande au banc |
+| 5. Export JSONL/YAML | — | Non | Réservé à l'étape hébergée |
+
 ## Inchangé depuis le 2026-10-20
 - Deux étages par module : Comprendre (exposé et QCM), puis Juger (réponse libre d'abord, diagnostic de cas, vraie évaluation).
 - Positionnement adaptatif réutilisable (`../eval-dojo/positionnement/`).
@@ -124,9 +136,11 @@ Quatre rôles, qui n'ont ni les mêmes risques ni les mêmes contraintes. Un mê
 2. **Demande au banc** : les ajouts du point 1 sont portés dans `slm-quality-bench` avant sa prochaine campagne (étiquettes fausses stratifiées, sous-ensemble multi-annotateurs, rejeux, TPR/TNR et intervalle du biais).
 3. **Certification** : pas d'objectif de certification dans EvalDojo.
 4. **Point d'étape : 2027-02-28.** On y vérifie les critères du module 1 et on y décide de la suite. Ce n'est pas une deadline, mais il garde l'effet d'échéance.
+5. **Pistes de la veille concurrentielle** (point 7) : écran d'annotation au module 2, réutilisé au 6, hors premier lot, avec le format d'annotation fixé dès le premier lot ; visionneuse de verdict au module 1, dans le premier lot ; dans le premier lot aussi, la piste 1 et la carte d'outils du module 1 ; piste 1 sur le pilote d'abord, puis MT-Bench.
 
 ## À vérifier
-- L'échelle des notes individuelles de HelpSteer3 (parquet) ; la licence des annotations de SummEval.
+- ~~L'échelle des notes individuelles de HelpSteer3~~ : vérifiée le 2026-12-20 (aperçu du Hub, config `preference`) : chaque annotateur donne un entier de −3 à +3 (signe = réponse préférée, valeur = force) avec une justification écrite ; trois annotateurs par item sur les lignes vues. Le module 1 doit donc traiter une échelle ordinale à 7 niveaux (α de Krippendorff ordinal, ou passage au signe pour un accord binaire). Reste : la licence des annotations de SummEval.
+- Que les verdicts de `slm-quality-bench` portent le prompt et la justification du juge (condition de la visionneuse, point 7).
 - `temperature` et `logprobs` réels des GPT-6 et de gpt-5.5 : contradiction dans la documentation, appel de test à faire.
 - La licence de redistribution des sorties des modèles du pilote.
 - La tenue du correcteur sur les réponses de la passation du 2026-10-20.
