@@ -45,7 +45,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : V1, 8.2 et 10.2 (avancée) en développement.
+- **Intention courante** : 8.2 en revue, 10.3 en développement ; ensuite 8.3.
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -100,3 +100,10 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:26 · 8.2 · dev · fini (100 tests, PR #16) · bc5df4f
 - 2026-12-21 00:26 · 8.2 · second-avis · lancé · bc5df4f
 - 2026-12-21 00:26 · 8.2 · décision · séparateur « | » refusé hors item_key dans dedup_key (évite deux clés identiques pour des lignes différentes) ; choix technique, à signaler à Anaël · bc5df4f
+- 2026-12-21 00:29 · 10.2 · review · acceptable, 1 medium corrigé (clé d'instrument du test pilote alignée sur AD-21), 1 low corrigé ; CI verte run 50694628833 · a07838a
+- 2026-12-21 00:29 · 10.2 · fusion · PR #15 MERGED · 26f64d5
+- 2026-12-21 00:29 · 8.2 · CI · verte (3 OS, run 50694575222) · bc5df4f
+- 2026-12-21 00:29 · 8.2 · second-avis · 1 medium (test AD-6 contournable), 5 low ; aucun manque bloquant pour 8.3 à 10.1 · bc5df4f
+- 2026-12-21 00:29 · 8.2 · review · lancée (Opus, avec rebase sur 26f64d5) · bc5df4f
+- 2026-12-21 00:29 · run · décision · 10.3 avancée (dépend seulement de 10.2 ; fichiers web/templates et domain/metrics disjoints de 8.2) · —
+- 2026-12-21 00:29 · 10.3 · dev · lancé (dev-story Sonnet, worktree s10.3, branche story/10.3-delta) · 26f64d5

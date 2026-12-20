@@ -58,7 +58,7 @@ development_status:
 
   epic-8: in-progress
   8-1-mettre-en-place-le-projet-et-son-exploitation-locale: done
-  8-2-créer-le-schéma-des-données-de-mesure: in-progress
+  8-2-créer-le-schéma-des-données-de-mesure: review
   8-3-importer-les-jugements-d-une-campagne-du-banc: backlog
   8-4-importer-les-étiquettes-et-le-rapport-de-calibration-du-banc: backlog
   8-5-réimporter-sans-doublon-remplacer-et-reprendre-un-lot: backlog
@@ -70,8 +70,8 @@ development_status:
 
   epic-10: in-progress
   10-1-importer-les-rejeux-du-banc-au-rang-n: backlog
-  10-2-calculer-le-bruit-de-test-retest-d-un-juge: in-progress
-  10-3-afficher-un-écart-à-côté-de-son-bruit: backlog
+  10-2-calculer-le-bruit-de-test-retest-d-un-juge: done
+  10-3-afficher-un-écart-à-côté-de-son-bruit: in-progress
   10-4-consulter-la-stabilité-des-juges-d-une-campagne: backlog
   10-5-exercice-mesurer-le-bruit-d-opus-et-défendre-l-écart-minimal: backlog
   epic-10-retrospective: optional
