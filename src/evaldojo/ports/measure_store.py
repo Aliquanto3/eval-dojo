@@ -2,12 +2,13 @@
 
 Ces méthodes écrivent les neuf tables de mesure ; un test d'architecture refuse tout appel
 hors de ``evaldojo.app.ingest``. Elles n'ouvrent ni ne valident de transaction : l'appelant
-en tient une par fichier importé (AD-9).
+en tient une par fichier importé (AD-9), ouverte par ``MeasureSession.transaction``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextlib import AbstractContextManager
 from typing import Protocol
 
 from evaldojo.domain.measure import (
@@ -41,3 +42,16 @@ class MeasureWriter(Protocol):
     def add_annotations(self, annotations: Iterable[Annotation]) -> None: ...
 
     def add_calibration_report(self, report: CalibrationReport) -> None: ...
+
+
+class MeasureConflictError(RuntimeError):
+    """La base refuse l'écriture (contrainte violée) ; la transaction est annulée."""
+
+
+class MeasureSession(Protocol):
+    def transaction(self) -> AbstractContextManager[MeasureWriter]:
+        """Une transaction : validée à la sortie normale du bloc, annulée sur exception.
+
+        Une contrainte violée lève ``MeasureConflictError`` après annulation.
+        """
+        ...

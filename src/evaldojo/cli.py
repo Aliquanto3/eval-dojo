@@ -9,13 +9,20 @@ import argparse
 import sqlite3
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 import uvicorn
 from sqlalchemy.exc import DatabaseError
 
 from evaldojo import __version__
 from evaldojo.adapters.db.backup import backup_database
+from evaldojo.adapters.db.engine import create_db_engine
+from evaldojo.adapters.db.measure_store import SqlMeasureSession
 from evaldojo.adapters.db.migrations import MigrationsNotFoundError, upgrade_to_head
+from evaldojo.adapters.ingest.bench import BenchDirectory
+from evaldojo.adapters.ingest.git_repo import GitAncestry
+from evaldojo.app.ingest.bench import FolderReport, import_bench_judgments
+from evaldojo.ports.bench_source import BenchDataError
 from evaldojo.settings import Settings
 from evaldojo.web.app import DatabaseNotReadyError, create_app, ensure_database_ready
 
@@ -60,13 +67,80 @@ def cmd_serve(_args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
-def cmd_import_unavailable(_args: argparse.Namespace, _settings: Settings) -> int:
-    _error("Aucun import n'est encore disponible.")
+def cmd_import_without_source(_args: argparse.Namespace, _settings: Settings) -> int:
+    _error("Précisez la source de l'import : evaldojo import bench (voir --help).")
     return 1
 
 
+_STATUS_LABELS = {"committed": "importé", "failed": "refusé", "skipped": "sauté"}
+
+
+def _print_folder_report(report: FolderReport) -> None:
+    _print(
+        f"{report.folder} : {_STATUS_LABELS[report.status]}, "
+        f"{report.accepted} acceptée(s), {report.refused} refusée(s)"
+    )
+    for reason in report.reasons:
+        _print(f"  refus : {reason}")
+    for warning in report.warnings:
+        _print(f"  avertissement : {warning}")
+
+
+def cmd_import_bench(args: argparse.Namespace, settings: Settings) -> int:
+    try:
+        ensure_database_ready(settings)
+    except DatabaseNotReadyError as error:
+        _error(str(error))
+        return 1
+    try:
+        source = BenchDirectory(args.data, args.campaign, args.bench_commit)
+        folders = source.judgment_folders()
+    except BenchDataError as error:
+        _error(str(error))
+        return 1
+    if not folders:
+        _error(f"Aucun dossier judgment-<juge>/ dans {source.campaign_dir}")
+        return 1
+    ancestry = GitAncestry(args.bench_repo) if args.bench_repo is not None else None
+    engine = create_db_engine(settings.database_path)
+    try:
+        reports = import_bench_judgments(
+            source,
+            SqlMeasureSession(engine),
+            campaign_id=args.campaign,
+            bench_commit=args.bench_commit,
+            ancestry=ancestry,
+        )
+    finally:
+        engine.dispose()
+    _print(f"Campagne {args.campaign} au commit {args.bench_commit} :")
+    for report in reports:
+        _print_folder_report(report)
+    return 1 if any(report.status == "failed" for report in reports) else 0
+
+
 def _add_import_commands(subparsers: argparse._SubParsersAction) -> None:
-    """Point d'accroche des imports (``import bench`` en 8.3, ``import annotations`` en 8.6)."""
+    """Sous-commandes d'import : ``bench`` (8.3), ``annotations`` à venir (8.6)."""
+    bench = subparsers.add_parser(
+        "bench", help="importe les jugements d'une campagne du banc (rôle A)"
+    )
+    bench.add_argument("--campaign", required=True, help="identifiant de la campagne")
+    bench.add_argument(
+        "--bench-commit", required=True, help="commit du banc qui a produit les données"
+    )
+    bench.add_argument(
+        "--data",
+        required=True,
+        type=Path,
+        help="racine des données du banc ($QUALITY_BENCH_DATA), qui contient campaigns/",
+    )
+    bench.add_argument(
+        "--bench-repo",
+        type=Path,
+        default=None,
+        help="clone du banc : vérifie que code_commit est un ancêtre de --bench-commit",
+    )
+    bench.set_defaults(handler=cmd_import_bench)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -89,7 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
     backup.set_defaults(handler=cmd_backup)
 
     import_parser = commands.add_parser("import", help="importe des données dans la base")
-    import_parser.set_defaults(handler=cmd_import_unavailable)
+    import_parser.set_defaults(handler=cmd_import_without_source)
     _add_import_commands(import_parser.add_subparsers(dest="import_kind", metavar="SOURCE"))
     return parser
 

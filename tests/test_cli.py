@@ -50,11 +50,13 @@ def test_no_command_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "usage: evaldojo" in capsys.readouterr().out
 
 
-def test_import_without_source_is_not_available_yet(
+def test_import_without_source_asks_for_one(
     data_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert cli.main(["import"]) == 1
-    assert capsys.readouterr().err.strip() == "Aucun import n'est encore disponible."
+    assert capsys.readouterr().err.strip() == (
+        "Précisez la source de l'import : evaldojo import bench (voir --help)."
+    )
 
 
 def test_migrate_on_empty_dir_creates_wal_database_at_head(

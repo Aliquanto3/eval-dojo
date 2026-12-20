@@ -1,17 +1,23 @@
 """Dépôt d'écriture des données de mesure, implémentation SQL de ``MeasureWriter`` (AD-6).
 
 Seul ``app.ingest`` en appelle les méthodes (test d'architecture). Le dépôt n'ouvre ni ne
-valide de transaction : il écrit dans la connexion reçue, que l'appelant valide ou annule.
+valide de transaction : il écrit dans la connexion reçue, que l'appelant valide ou annule ;
+``SqlMeasureSession.transaction`` en ouvre une par lot. ``dataset`` et ``item`` sont des
+lignes d'identité : une ligne déjà présente est gardée telle quelle (plusieurs juges d'une
+campagne jugent les mêmes items, AD-19).
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import fields
 from typing import Any
 
-from sqlalchemy import Connection, Table, insert
+from sqlalchemy import Connection, Engine, Table, insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 
 from evaldojo.adapters.db import schema
 from evaldojo.domain.measure import (
@@ -25,6 +31,7 @@ from evaldojo.domain.measure import (
     Label,
     Verdict,
 )
+from evaldojo.ports.measure_store import MeasureConflictError
 
 
 def _row(record: Any) -> dict[str, Any]:
@@ -43,11 +50,16 @@ class SqlMeasureWriter:
         if rows:
             self._connection.execute(insert(table), rows)
 
+    def _insert_missing(self, table: Table, records: Iterable[object]) -> None:
+        rows = [_row(record) for record in records]
+        if rows:
+            self._connection.execute(sqlite_insert(table).on_conflict_do_nothing(), rows)
+
     def add_datasets(self, datasets: Iterable[Dataset]) -> None:
-        self._insert(schema.dataset, datasets)
+        self._insert_missing(schema.dataset, datasets)
 
     def add_items(self, items: Iterable[Item]) -> None:
-        self._insert(schema.item, items)
+        self._insert_missing(schema.item, items)
 
     def add_annotators(self, annotators: Iterable[Annotator]) -> None:
         self._insert(schema.annotator, annotators)
@@ -72,3 +84,18 @@ class SqlMeasureWriter:
 
     def add_calibration_report(self, report: CalibrationReport) -> None:
         self._insert(schema.calibration_report, [report])
+
+
+class SqlMeasureSession:
+    """``MeasureSession`` : une transaction SQLite par lot, annulée sur toute exception."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    @contextmanager
+    def transaction(self) -> Iterator[SqlMeasureWriter]:
+        try:
+            with self._engine.begin() as connection:
+                yield SqlMeasureWriter(connection)
+        except IntegrityError as error:
+            raise MeasureConflictError(str(error.orig)) from error
