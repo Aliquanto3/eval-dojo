@@ -97,3 +97,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:25 · 10.2 · second-avis · 1 medium (clé d'instrument du test pilote ≠ AD-21), 3 low · b3a72ba
 - 2026-12-21 00:25 · 10.2 · CI · verte (3 OS, run 50694028883) · b3a72ba
 - 2026-12-21 00:25 · 10.2 · review · lancée (Opus) · b3a72ba
+- 2026-12-21 00:26 · 8.2 · dev · fini (100 tests, PR #16) · bc5df4f
+- 2026-12-21 00:26 · 8.2 · second-avis · lancé · bc5df4f
+- 2026-12-21 00:26 · 8.2 · décision · séparateur « | » refusé hors item_key dans dedup_key (évite deux clés identiques pour des lignes différentes) ; choix technique, à signaler à Anaël · bc5df4f
