@@ -21,6 +21,8 @@ updated: '2026-12-20'
 **Méthode :** 7 dimensions, 15 assistants de recherche (Sonnet, puis Opus pour les compléments), 2 à 3 tours par dimension, toutes sources consultées le 2026-10-20. Confiance par affirmation : haute (vérifiée, source primaire récente), moyenne (une source crédible), basse (secondaire, ancienne ou contestée). Digests bruts dans `digests/`, journal dans `.memlog.md`.
 
 > **Mise à jour du 2026-12-20.** Les affirmations périmées ont été revérifiées et les nouveautés d'août à décembre 2026 balayées : voir « Mise à jour du 2026-12-20 » avant les sources. Point principal : `gpt-4.1-mini`, recommandé comme juge Foundry (R4), est déprécié et sera retiré le 2027-04-14. Le reste de la synthèse tient.
+>
+> **Décision du 2026-12-20, prise après la recherche.** La contrainte qui imposait un juge Azure Foundry (hébergement prévu sur une plateforme d'entreprise) est abandonnée : EvalDojo doit fonctionner avec plusieurs fournisseurs et hébergeurs, d'abord en local. Les constats sur Foundry restent valables, mais R4 ne désigne plus le fournisseur du juge : Foundry devient un candidat parmi d'autres. Le choix du juge est repris dans la forge de reprise (`_bmad-output/forge/eval-dojo-reprise-recherche/`).
 
 ## Synthèse
 
