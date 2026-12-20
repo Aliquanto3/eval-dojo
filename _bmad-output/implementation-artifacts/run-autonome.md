@@ -120,3 +120,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:37 · 10.3 · review · bonne pour fusion, 3 Important corrigés (seuil arrondi vers le haut, NaN refusé, −0,00) ; CI verte run 50695460773 · 66d073f
 - 2026-12-21 00:37 · 10.3 · fusion · PR #17 MERGED · 7154e31
 - 2026-12-21 00:37 · 10.3 · décision · NaN ou infini dans un écart ou un bruit : erreur explicite, pas « non interprétable » (AD-8, AD-15) ; unité portée explicitement par Noise/Delta reportée à 10.4 ou à l'epic 4 · 7154e31
+- 2026-12-21 00:45 · 10.3 · CI main · verte après fusion · 7154e31
+- 2026-12-21 00:45 · 8.3 · dev · fini (187 tests, 3 sautés sans QUALITY_BENCH_DATA ; rebasé sur 7154e31 ; PR #18) · c28fda4
+- 2026-12-21 00:45 · 8.3 · second-avis · lancé · c28fda4
+- 2026-12-21 00:45 · 8.3 · décision · disposition des données : --data = racine du banc, dossiers sous campaigns/<c>/judgment-<juge>/ ; le lecteur du test pilote de 10.2 sera aligné dans la revue de 8.3 ; -replay-N rejeu seulement pour N ≥ 2 (AD-21) · c28fda4
