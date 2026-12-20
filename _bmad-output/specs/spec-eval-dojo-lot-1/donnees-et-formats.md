@@ -15,7 +15,7 @@
   - Opus refuse les 12 réponses fausses, mais la borne basse de Wilson pour 12 sur 12 est de 76 % ;
   - l'écart de Gemini Decision 2 (+6 points, soit 100 % contre 94 %) a un intervalle de confiance d'environ −2 à +16 points (méthode de Newcombe). Avec 50 réponses par groupe, un seul désaccord vaut 2 points : le rejet du 2026-12-16 repose sur un désaccord unique, à l'intérieur du bruit ;
   - la référence n'a qu'un seul annotateur ;
-  - `opus-rationale`, qui ne diffère d'`opus` que par la justification demandée, a une autre clé d'instrument et rend le même verdict sur 868 unités sur 875. Les 7 écarts ne s'attribuent pas au seul gabarit : le bruit d'`opus` n'est pas écarté, et la part de chacun ne se mesure qu'avec les rejeux (`opus-replay`, AD-15). Ce fait illustre la leçon « le harnais fait partie de l'instrument » à condition d'être présenté ainsi, et ne devient un chiffre de cours qu'une fois le bruit mesuré.
+  - `opus-rationale`, qui ne diffère d'`opus` que par la justification demandée, a une autre clé d'instrument et rend le même verdict sur 868 unités sur 875. Ces 7 écarts sont dans le bruit d'`opus`, mesuré le 2026-12-20 sur quatre passages identiques (`opus`, `opus-replay`, `opus-replay-2`, `opus-replay-3`) : deux passages diffèrent de 9 à 12 verdicts (9,8 en moyenne), 18 unités changent au moins une fois, et 5 des 7 écarts tombent sur ces unités. Aucun effet du gabarit n'est démontré : la leçon est qu'un écart ne se lit qu'à côté du bruit (CAP-10).
 
 ## Contrat d'import du banc
 
@@ -26,7 +26,7 @@
   - au moins 30 réponses fausses étiquetées, tirées par tirage stratifié ;
   - un sous-ensemble de 60 critères étiqueté par au moins 3 personnes ;
   - les rejeux `opus-replay` et `gemini-decision-replay` ;
-  - au moins deux rejeux de plus d'`opus`, pour atteindre les 3 rejeux qu'exige la mesure du bruit (AD-15) ; arbitrage d'Anaël du 2026-12-20, demande écrite dans `docs/deferred-work.md` du banc (branche `docs/demande-evaldojo-rejeux-candidats`), coût estimé à environ 5,60 $. Nommage proposé : `opus-replay-2` et `opus-replay-3`, à confirmer par le banc ;
+  - au moins deux rejeux de plus d'`opus` (arbitrage d'Anaël du 2026-12-20), **livrés le jour même** (PR #113 du banc, `main` 213ff2b) : `opus-replay-2` et `opus-replay-3`, 875 lignes chacun, aucune erreur, 5,57 $ en tout, manifestes égaux à celui d'`opus`. AD-21 ne range encore que `<id>-replay` : le socle doit ranger `<id>-replay-N` au rang N ;
   - dans le rapport de calibration : TPR, TNR, π de Scott et l'intervalle de confiance de l'écart de biais ;
   - pour les verdicts, demande du 2026-12-20, **livrée le jour même** (story H du banc, PR #108). Le juge distinct `opus-rationale` a le même modèle et les mêmes réglages qu'`opus` ; il donne le verdict, puis la justification. Ses lignes `qb.judgment/2` (`judgment-opus-rationale/judgment.jsonl`) ajoutent `rationale`, `prompt` (`{system, user}` tels qu'envoyés) et `model_version`, nuls pour une question privée. Sur le pilote : 875 lignes, aucune en erreur, pour 4,10 $. `opus` reste inchangé.
 
