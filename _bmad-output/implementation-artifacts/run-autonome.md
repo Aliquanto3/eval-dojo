@@ -83,3 +83,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:06 · run · décision · Anaël autorise le run de nuit sur tout le périmètre (8.1 à 10.4) ; arrêt seulement sur décision ou ressource humaine · —
 - 2026-12-21 00:11 · 8.1 · dev · fini (45 tests, PR #14) · a396e5c
 - 2026-12-21 00:11 · 8.1 · second-avis · lancé · a396e5c
+- 2026-12-21 00:13 · 8.1 · CI · verte (3 OS, run 50693034298) · a396e5c
+- 2026-12-21 00:13 · 8.1 · second-avis · 1 medium (migrations/ hors paquet), 6 low · a396e5c
+- 2026-12-21 00:13 · 8.1 · review · lancée (Opus) · a396e5c
