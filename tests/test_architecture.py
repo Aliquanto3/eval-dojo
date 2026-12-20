@@ -212,3 +212,16 @@ def test_gitattributes_and_gitignore() -> None:
     assert "_bmad-output/implementation-artifacts/run-autonome.md merge=union" in attributes
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert ".env" in ignored
+
+
+def test_domain_metrics_is_pure() -> None:
+    """Story 10.2 : ``domain.metrics`` n'importe ni base de données ni web, ni autre couche."""
+    files = sorted((PACKAGE / "domain" / "metrics").rglob("*.py"))
+    assert files
+    for path in files:
+        for imported in _imports(path):
+            if _within(imported, "evaldojo"):
+                assert _layer(imported) == "domain", f"{path.name} importe {imported}"
+            assert not any(_within(imported, banned) for banned in THIRD_PARTY_BANNED_IN_CORE), (
+                f"{path.name} importe {imported}"
+            )

@@ -1,0 +1,12 @@
+# Valeurs de référence figées (AD-14). Les tests vérifient que le calcul les retrouve.
+# Source : pilote pilot-20261017 (banc 213ff2b), mesure du 2026-12-20.
+
+[test_retest_noise.opus]
+description = "Bruit de test-retest d'opus : 4 passages, 6 paires, 875 items"
+numerator = 12            # maximum de verdicts différents sur une paire
+denominator = 875         # items communs
+n_replays = 3
+n_pairs = 6
+differing_per_pair = [9, 10, 10, 9, 9, 12]
+mean_differing = "59/6"   # 9,83 (9,8 arrondi)
+unstable_units = 18
