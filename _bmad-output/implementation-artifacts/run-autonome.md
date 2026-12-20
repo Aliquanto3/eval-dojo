@@ -46,7 +46,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : 8.3 en développement, 10.3 en revue ; ensuite V3 (8.4 · 8.5).
+- **Intention courante** : V3, 8.4 et 8.5 en développement (cli.py et app/ingest partagés : la seconde rebase après fusion de la première).
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -127,3 +127,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:48 · 8.3 · second-avis · 2 medium (exceptions hors IntegrityError non rattrapées, splitlines coupe sur U+2028), 5 low · c28fda4
 - 2026-12-21 00:50 · 8.3 · CI · verte (3 OS, run 50696524290) · c28fda4
 - 2026-12-21 00:50 · 8.3 · review · lancée (Opus, avec alignement du lecteur pilote de 10.2) · c28fda4
+- 2026-12-21 00:55 · 8.3 · review · bon pour fusion, 2 Important corrigés (découpage JSONL, substituts UTF-16), lecteur pilote de 10.2 aligné ; CI verte run 50697236509 · ddff933
+- 2026-12-21 00:55 · 8.3 · fusion · PR #18 MERGED · b024302
+- 2026-12-21 00:55 · 8.4 · dev · lancé (dev-story Sonnet, worktree s8.4) · b024302
+- 2026-12-21 00:55 · 8.5 · dev · lancé (dev-story Opus : suppression sous --replace, transactions ; worktree s8.5) · b024302
