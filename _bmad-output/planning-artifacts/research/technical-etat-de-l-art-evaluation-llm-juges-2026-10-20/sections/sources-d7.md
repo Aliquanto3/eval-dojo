@@ -1,0 +1,13 @@
+| [120] | GPT-4 : 84 % → 51 % (mars → juin 2023) | [Chen, Zaharia, Zou, arXiv 2307.09009](https://arxiv.org/abs/2307.09009) | 2023-07-18 | 2026-10-20 | haute |
+| [121] | Variabilité d'un juge à température 0, sans écart minimal | [Lau, arXiv 2603.04417](https://arxiv.org/abs/2603.04417) | 2026-02 | 2026-10-20 | moyenne |
+| [122] | Coin Flip Judge : 13,6 % d'inversions, ~11 votes, 0,19-0,36/10 | [Yagubyan, arXiv 2606.13685](https://arxiv.org/abs/2606.13685) | 2026-04-23 | 2026-10-20 | moyenne |
+| [123] | Fiabilité > 0,95 et biais de position > 0,10 ; ±14 places | [Norman, Rivera, Hughes, arXiv 2606.19544](https://arxiv.org/abs/2606.19544) | 2026-06-17 | 2026-10-20 | moyenne |
+| [124] | Étude longitudinale 10 semaines, τ 0,38-0,52 → 0,59-0,68 | [Wiese, PLOS ONE 21(2)](https://pmc.ncbi.nlm.nih.gov/articles/PMC12863567/) | 2026-02-02 | 2026-10-20 | moyenne |
+| [125] | Evidently : méthodes et seuils de dérive (tabulaire, texte) | [Evidently Docs, Data drift](https://docs.evidentlyai.com/metrics/explainer_drift) | non datée | 2026-10-20 | haute |
+| [126] | Arize : distance entre centroïdes, UMAP pour visualiser | [Arize AX Docs, Embedding drift](https://arize.com/docs/ax/machine-learning/computer-vision/how-to-cv/embedding-drift) | non datée | 2026-10-20 | moyenne |
+| [127] | Foundry : évaluation continue échantillonnée, 100 exécutions/h, golden dataset, alertes preview | [Microsoft Learn, Agent Monitoring Dashboard](https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/how-to-monitor-agents-dashboard) | 2026-09-25 | 2026-10-20 | haute |
+| [128] | Régression fantôme au changement de juge ; pratiques | [Tian Pan, blog](https://tianpan.co/blog/2026-04-23-llm-judge-drift-evaluator-upgrade-phantom-regression) | 2026-04-23 | 2026-10-20 | basse |
+| [129] | Langfuse : règles en ligne sur la dernière version de l'évaluateur | [Langfuse Docs, LLM-as-a-Judge](https://langfuse.com/docs/evaluation/evaluation-methods/llm-as-a-judge) | non datée | 2026-10-20 | haute |
+| [130] | Pratiques de production : 1-5 % du trafic, 95 % ± 2 %, cartes de contrôle | [Tian Pan, Continuous Production Eval](https://tianpan.co/blog/2026-05-04-continuous-production-eval-statistical-quality-monitoring-llm-traffic) et extrait State Farm Engineering | 2026-05 | 2026-10-20 | basse |
+| [131] | AI Act art. 72 : haut risque ; lignes directrices au plus tard le 2 sept. 2027 | [Commission européenne, AI Act Service Desk](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-72) | consolidé 2026-07-27 | 2026-10-20 | haute |
+| [132] | NIST AI RMF MANAGE 4.1 | [NIST AIRC, Playbook Manage](https://airc.nist.gov/AI_RMF_Knowledge_Base/Playbook/Manage) | non datée | 2026-10-20 | moyenne |

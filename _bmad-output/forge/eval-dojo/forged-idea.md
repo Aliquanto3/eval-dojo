@@ -1,5 +1,7 @@
 # EvalDojo — idée forgée (2026-10-20)
 
+> **Remplacée le 2026-12-20** par `../eval-dojo-reprise-recherche/forged-idea.md` (reprise à la lumière de la recherche état de l'art). Ce fichier reste comme historique.
+
 ## Problème réel
 Anaël ne sait ni défendre ni relire les choix d'évaluation de ses projets (décisions et code rédigés par Claude, option recommandée prise dans ~95 % des cas). Positionnement mesuré le 2026-10-20 : niveau ~2/4 sur les cinq thèmes ; bonne option reconnue 79 %, réponse produite seul 29 % ; point aveugle transversal : ne jamais valider l'instrument de mesure ; remède proposé avant le diagnostic. Détail : `positionnement/passation-2026-10-20.md`.
 
