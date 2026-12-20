@@ -67,7 +67,7 @@ def test_migrate_on_empty_dir_creates_wal_database_at_head(
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert not (data_dir / "backups").exists()
-    assert "Base à jour (0001)" in capsys.readouterr().out
+    assert "Base à jour (0002)" in capsys.readouterr().out
 
 
 def test_migrate_backs_up_an_existing_database_first(
@@ -151,13 +151,13 @@ def test_serve_starts_health_and_logs_json_without_secrets(
     with TestClient(app) as client:
         response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "schema_revision": ["0001"]}
+    assert response.json() == {"status": "ok", "schema_revision": ["0002"]}
 
     lines = _read_log_lines(data_dir)
     startup = lines[0]
     assert startup["event"] == "startup"
     assert startup["level"] == "INFO"
-    assert startup["schema_revision"] == ["0001"]
+    assert startup["schema_revision"] == ["0002"]
     assert startup["available_models"] == []
     assert str(startup["ts"]).endswith("+00:00")
     assert lines[-1]["event"] == "shutdown"

@@ -22,7 +22,7 @@ def _journal_mode(database: Path) -> str:
 
 
 def test_single_alembic_head() -> None:
-    assert script_heads() == ("0001",)
+    assert script_heads() == ("0002",)
 
 
 def test_upgrade_from_empty_dir_creates_wal_database_at_head(tmp_path: Path) -> None:
@@ -31,7 +31,7 @@ def test_upgrade_from_empty_dir_creates_wal_database_at_head(tmp_path: Path) -> 
     status = upgrade_to_head(database)
 
     assert database.is_file()
-    assert status == SchemaStatus(current=("0001",), heads=("0001",))
+    assert status == SchemaStatus(current=("0002",), heads=("0002",))
     assert status.at_head
     assert _journal_mode(database) == "wal"
 
@@ -40,7 +40,7 @@ def test_upgrade_is_idempotent(tmp_path: Path) -> None:
     database = tmp_path / "evaldojo.sqlite3"
     upgrade_to_head(database)
 
-    assert upgrade_to_head(database).current == ("0001",)
+    assert upgrade_to_head(database).current == ("0002",)
 
 
 def test_schema_status_never_creates_the_database(tmp_path: Path) -> None:
@@ -48,7 +48,7 @@ def test_schema_status_never_creates_the_database(tmp_path: Path) -> None:
 
     status = schema_status(database)
 
-    assert status == SchemaStatus(current=(), heads=("0001",))
+    assert status == SchemaStatus(current=(), heads=("0002",))
     assert not status.at_head
     assert not database.exists()
 
