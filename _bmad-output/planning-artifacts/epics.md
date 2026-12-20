@@ -8,8 +8,8 @@ inputDocuments:
   - _bmad-output/planning-artifacts/architecture/architecture-EvalDojo-2026-12-20/ARCHITECTURE-SPINE.md
 context:
   - _bmad-output/planning-artifacts/architecture/architecture-EvalDojo-2026-12-20/reviews/
-validation: "2026-12-20 : epic 10 validé (couverture, dépendances, critères) ; document en draft tant que les epics 1 à 9 et 11 à 14 ne sont pas découpés."
-scope: "Lot 1. Exigences des 14 capacités ; seul l'epic 10 (CAP-10, stabilité) est découpé à ce jour (arbitrage d'Anaël du 2026-12-20)."
+validation: "2026-12-20 : epics 8 et 10 découpés (couverture, dépendances, critères) ; document en draft tant que les epics 1 à 7, 9 et 11 à 14 ne sont pas découpés."
+scope: "Lot 1. Exigences des 14 capacités ; les epics 8 (CAP-8, import) et 10 (CAP-10, stabilité) sont découpés à ce jour (arbitrage d'Anaël du 2026-12-20)."
 ---
 
 # EvalDojo - Epic Breakdown
@@ -29,7 +29,13 @@ FR4: (CAP-4) Sur étiquettes précalculées : accord brut, τ-b de Kendall, κ /
 FR5: (CAP-5) Visionneuse d'un verdict en lecture seule ; les 6 juges du pilote s'ouvrent ; un champ non fourni s'affiche « absent ».
 FR6: (CAP-6) Carte « quel outil pour quel geste » du module 1 et son mini-exercice précalculé, corrigé sans clé.
 FR7: (CAP-7) Juge d'exercice (rôle B) choisi sans défaut, fiche d'instrument affichée avant lancement, résultat versé aux calculs de CAP-4.
-FR8: (CAP-8) Import des campagnes de `slm-quality-bench` (identifiant + commit, sans code propre au banc) et des annotations au format fixé ; ligne invalide refusée avec son motif.
+FR8: (CAP-8) Import des campagnes de `slm-quality-bench` (identifiant + commit, sans code propre au banc) et des annotations au format fixé ; ligne invalide refusée avec son motif. Détail :
+- FR8.1: Mise en place du projet et de son exploitation locale : `EVALDOJO_DATA_DIR`, SQLite en WAL, `evaldojo migrate` (sauvegarde avant), `backup`, `serve` refusé hors tête Alembic, `/health`, CI sur trois OS. (AD-1, AD-23)
+- FR8.2: Schéma des données de mesure, écrit par `app.ingest` seul : `dataset`, `item`, `verdict` complète d'AD-21 (dont `replay_group`, `replay_index`), `judgment_manifest`, `label`, `annotation`, `annotator`, `calibration_report`, `import_batch` ; `dedup_key` unique. (AD-6, AD-9, AD-21)
+- FR8.3: `import bench --campaign <c> --bench-commit <sha> --data <dossier> [--bench-repo <dépôt>]` importe chaque dossier `judgment-<juge>/` (manifeste `qb.manifest/1`, jugements `qb.judgment/1` ou `/2`) au rôle A, par la seule correspondance d'AD-21 ; un nouveau juge entre sans code nouveau. Les dossiers de rejeu sont sautés avec l'avertissement « rejeu : pris en charge par CAP-10 » jusqu'à la story 10.1. (AD-8, AD-9, AD-19, AD-21)
+- FR8.4: Étiquettes `qb.label/1` et rapport de calibration importés après les jugements ; écarts au protocole signalés sans refus. (AD-6, AD-9, AD-20)
+- FR8.5: Réimport sans doublon, remplacement explicite (`--replace`), reprise d'un lot (`--retry`), campagne « complète » et dernier commit complet. (AD-7, AD-9)
+- FR8.6: Import des annotations du tableur (`ed.annotation/1`, CSV UTF-8 ou XLSX) dans un `dataset` désigné ; ligne invalide refusée avec son motif. (AD-6, AD-9, AD-19)
 FR9: (CAP-9) Qualification de la référence humaine : α de Krippendorff dès 2 annotateurs, plafond humain et alt-test dès 3 ; sur MT-Bench, HelpSteer3 FR (7 niveaux et signe) et le jeu français de 60 critères.
 FR10: (CAP-10) Stabilité d'un juge par test-retest sur les rejeux du banc et écart minimal interprétable ; l'application refuse d'interpréter un écart inférieur au bruit mesuré et affiche ce bruit à côté de l'écart. Détail :
 - FR10.1: Import des rejeux du banc. `<id>-replay` prend `replay_index = 1`, `<id>-replay-N` (N entier ≥ 2) prend `replay_index = N`, `replay_group = blocking.judge.id`, `judge_id` = identifiant de base. Ordre d'import : juge de base, puis rejeux par rang croissant, puis `labels.jsonl`, puis le rapport. Un rejeu n'est rangé sous le juge de base que si sa clé d'instrument égale celle de l'original au même `bench_commit` ; sinon juge à part (`replay_index = 0`, identifiant entier) et avertissement d'import. Un rang manquant ne bloque rien. `-replay-start`, `-replay-end` et tout autre suffixe ne sont pas des rejeux. `replay_index` entre dans `dedup_key`. (AD-9, AD-21)
@@ -89,7 +95,12 @@ FR4: Epic 4 - Métriques du marché (dont l'écart de biais de `gemini-decision`
 FR5: Epic 5 - Visionneuse de verdict
 FR6: Epic 6 - Carte d'outils
 FR7: Epic 7 - Juge d'exercice
-FR8: Epic 8 - Import du banc et des annotations
+FR8.1: Epic 8 - Story 8.1
+FR8.2: Epic 8 - Story 8.2
+FR8.3: Epic 8 - Story 8.3
+FR8.4: Epic 8 - Story 8.4
+FR8.5: Epic 8 - Story 8.5
+FR8.6: Epic 8 - Story 8.6
 FR9: Epic 9 - Référence humaine
 FR10.1: Epic 10 - Story 10.1
 FR10.2: Epic 10 - Story 10.1
@@ -106,7 +117,7 @@ UX-DR3: Epic 5 (premier usage) ; réutilisé en 10.3
 
 ## Epic List
 
-Le numéro d'un epic reprend celui de sa capacité. **Ordre de développement conseillé : 8 → 10 (stories 10.1 à 10.4) → 4**, la story 10.5 après l'epic 1 ; les autres epics sont à ordonner à leur découpage. Seul l'epic 10 est découpé à ce jour.
+Le numéro d'un epic reprend celui de sa capacité. **Ordre de développement conseillé : 8 → 10 (stories 10.1 à 10.4) → 4**, la story 10.5 après l'epic 1 ; les autres epics sont à ordonner à leur découpage. Les epics 8 et 10 sont découpés à ce jour.
 
 ### Epic 1 : Étage Comprendre — *à découper*
 L'apprenant suit exposés et QCM et obtient son profil par notion. **FRs :** FR1. Fournit le chargeur de contenu scellé (AD-11) et l'enregistrement des réponses, utilisés par la story 10.5.
@@ -129,8 +140,8 @@ L'apprenant calcule et explique accord brut, τ-b, κ / π, TPR, TNR et leurs in
 ### Epic 7 : Juge d'exercice — *à découper*
 **FRs :** FR7.
 
-### Epic 8 : Import du banc et des annotations — *à découper*
-Une campagne du banc et un fichier d'annotations s'importent au format fixé. **FRs :** FR8. Pose le projet (AD-23), la table `verdict` complète d'AD-21 (colonnes `replay_group`, `replay_index` comprises), `judgment_manifest` et `import bench`. **Contrainte pour l'epic 10 :** l'epic 8 n'importe pas les dossiers `judgment-<id>-replay` et `judgment-<id>-replay-N` ; il les saute avec un avertissement « rejeu : pris en charge par CAP-10 ». Les suffixes `-replay-start`, `-replay-end` ne sont pas des rejeux et s'importent comme juges entiers.
+### Epic 8 : Import du banc et des annotations
+Une campagne du banc et un fichier d'annotations s'importent au format fixé. **FRs :** FR8.1 à FR8.6. Pose le projet (AD-23), la table `verdict` complète d'AD-21 (colonnes `replay_group`, `replay_index` comprises), `judgment_manifest` et `import bench`. **Contrainte pour l'epic 10 :** l'epic 8 n'importe pas les dossiers `judgment-<id>-replay` et `judgment-<id>-replay-N` ; il les saute avec un avertissement « rejeu : pris en charge par CAP-10 ». Les suffixes `-replay-start`, `-replay-end` ne sont pas des rejeux et s'importent comme juges entiers.
 
 ### Epic 9 : Référence humaine — *à découper*
 **FRs :** FR9.
@@ -149,6 +160,212 @@ L'apprenant voit le bruit de test-retest de chaque juge du banc ; tout écart s'
 
 ### Epic 14 : Validation du correcteur — *à découper*
 **FRs :** FR14.
+
+## Epic 8 : Import du banc et des annotations
+
+Une campagne de `slm-quality-bench`, désignée par son identifiant et son commit, et un fichier d'annotations tenu dans un tableur s'importent au format fixé, sans code propre au banc ; une ligne invalide est refusée avec son motif (CAP-8). L'epic pose aussi le projet (AD-23) et le schéma des données de mesure, dont la table `verdict` complète d'AD-21. Gouverné par AD-1, AD-6, AD-7, AD-8, AD-9, AD-19, AD-20, AD-21 et AD-23. Comme pour l'epic 10, chaque story teste sur des fixtures synthétiques dans `tests/` ; un test d'intégration sur le pilote réel (`$QUALITY_BENCH_DATA`, campagne `pilot-20261017`, commit `213ff2b`) est sauté quand la variable est absente.
+
+Hors de l'epic : l'import des paquets publics `ed.verdict/1` (MT-Bench, HelpSteer3), qui arrive avec le premier epic qui les lit ; il réutilisera le cadre d'import des stories 8.2 et 8.5. Les rejeux du banc, sautés ici, sont importés par la story 10.1.
+
+**Ordre :** 8.1 → 8.2 → 8.3 → 8.4 et 8.5 (parallèles possibles, fichiers distincts sauf `cli.py`) → 8.6.
+
+### Story 8.1 : Mettre en place le projet et son exploitation locale
+
+*FRs : FR8.1 · AD-1, AD-23 · Stack*
+
+En tant qu'Anaël,
+je veux un projet qui s'installe, migre sa base, se sauvegarde et démarre en local avec une CI sur trois systèmes,
+afin que chaque story suivante s'appuie sur un socle vérifié.
+
+**Acceptance Criteria:**
+
+**Given** un dépôt cloné et uv installé
+**When** Anaël lance `uv sync` puis `uv run evaldojo --help`
+**Then** les commandes `serve`, `migrate`, `backup` et `import` sont listées ; le projet suit l'arborescence de départ du socle (`src/evaldojo/{domain,ports,app,adapters,web}`, `cli.py`, `migrations/`, `tests/`), avec les versions de la stack épinglées dans `pyproject.toml` et `uv.lock`
+**And** `.gitattributes` met `content/` en `eol=lf`, et `.env` est ignoré par git
+
+**Given** `EVALDOJO_DATA_DIR` pointant vers un dossier vide
+**When** Anaël lance `evaldojo migrate`
+**Then** la base SQLite est créée sous ce dossier en mode WAL et montée à la tête Alembic ; à une base existante, `migrate` fait d'abord une sauvegarde sous `EVALDOJO_DATA_DIR/backups`
+**And** `migrate` est la seule voie de migration : aucun autre code n'appelle Alembic ni `create_all`
+
+**Given** une base qui n'est pas à la tête Alembic
+**When** Anaël lance `evaldojo serve`
+**Then** le serveur refuse de démarrer et dit de lancer `evaldojo migrate`
+
+**Given** une base à jour
+**When** Anaël lance `evaldojo serve` puis ouvre `/health`
+**Then** la route répond correctement ; le démarrage journalise en JSON sous `EVALDOJO_DATA_DIR/logs`, sans aucune clé
+**And** `evaldojo backup` copie la base par l'API de sauvegarde SQLite
+
+**Given** la CI GitHub Actions sur Windows, Linux et macOS
+**When** une PR est ouverte
+**Then** elle passe `ruff`, `pytest`, le test d'arbre d'imports (`domain` n'importe rien du projet, `app` seulement `domain` et `ports`, seuls `web` et `cli` instancient des adaptateurs — AD-1), le test de lockfile, et vérifie une seule tête Alembic avec la montée depuis une base vide
+
+### Story 8.2 : Créer le schéma des données de mesure
+
+*FRs : FR8.2 · AD-6, AD-9, AD-19, AD-21*
+
+En tant qu'Anaël,
+je veux que les tables de mesure existent dès le départ sous leur forme complète,
+afin qu'aucun epic suivant n'ait à refaire la table `verdict` ni à migrer des données importées.
+
+**Acceptance Criteria:**
+
+**Given** une base vide
+**When** `evaldojo migrate` est lancé
+**Then** une migration Alembic crée `dataset`, `item`, `verdict`, `judgment_manifest`, `label`, `annotation`, `annotator`, `calibration_report` et `import_batch`
+**And** `verdict` a exactement les colonnes d'AD-21, `replay_group` (NULLable) et `replay_index` (entier non nul, 0 par défaut) comprises
+**And** `item` est identifié par `(dataset_id, item_key)` (AD-19)
+
+**Given** les tables `verdict`, `label` et `annotation`
+**When** on inspecte leurs contraintes
+**Then** `dedup_key` est `UNIQUE` et calculée par une seule fonction : `sha256` de `dataset_id | item_key | juge ou annotateur | coalesce(rubric_version, '∅') | bench_commit ou pack_id | replay_index` (AD-9)
+**And** aucune contrainte d'unicité ne porte sur une colonne NULLable
+
+**Given** `import_batch`
+**When** on inspecte ses colonnes
+**Then** il porte le chemin relatif du fichier, son `sha256`, la campagne et le `bench_commit` (ou le `dataset_id` d'une annotation), son rapport (acceptées, refusées, motifs, avertissements) et un état `committed` ou `failed`
+
+**Given** le code du projet
+**When** les tests d'architecture tournent
+**Then** seul `app.ingest` appelle les fonctions de dépôt qui écrivent ces neuf tables (AD-6)
+**And** les identifiants créés par l'application sont des `uuid.uuid7()`, les dates en ISO 8601 UTC
+
+### Story 8.3 : Importer les jugements d'une campagne du banc
+
+*FRs : FR8.3 · AD-5, AD-8, AD-9, AD-19, AD-21*
+
+En tant qu'Anaël,
+je veux importer les verdicts de chaque juge d'une campagne du banc en désignant seulement la campagne et le commit,
+afin de disposer des verdicts du rôle A sans écrire de code propre au banc.
+
+**Acceptance Criteria:**
+
+**Given** la campagne `pilot-20261017` au commit `213ff2b`
+**When** Anaël lance `evaldojo import bench --campaign pilot-20261017 --bench-commit 213ff2b --data <dossier>`
+**Then** chaque dossier `judgment-<juge>/` qui n'est pas un rejeu forme un `import_batch` et une transaction : une ligne `judgment_manifest` (champs d'AD-9, hashes opaques), puis ses verdicts avec `origin = bench_import`, `role = A`, `replay_index = 0` et `replay_group` = `blocking.judge.id`
+**And** les items de la campagne naissent des lignes de jugement (`dataset_id` = `campaign_id`, `item_key` = `key` brute) ; `opus` et `opus-rationale` jugent les mêmes 875 `key` (test de contrat d'AD-19, sauté sans `$QUALITY_BENCH_DATA`)
+**And** le compte rendu donne par dossier les lignes acceptées, refusées avec leur motif, et les avertissements
+
+**Given** une ligne `qb.judgment/1` et une ligne `qb.judgment/2` de fixture
+**When** elles sont importées
+**Then** chaque colonne suit la table de correspondance d'AD-21, testée colonne par colonne dans `adapters.ingest` : `instrument_prompt_hash` = `"qb:" + domain.hashing.sha256_canonical(...)` des six champs de `blocking.judge`, `config_hash` exclu ; `rubric_version` = `set.id@set.hash` ; `prompt_text`, `rationale` et `model_version` remplis en `/2`, `NULL` en `/1` et pour une question privée ; `output_text` toujours `NULL` (AD-8)
+**And** une ligne dont `error` n'est pas nul a `value = invalid` et garde `error` ; une valeur de `verdict` hors table refuse la ligne
+**And** `domain.hashing.sha256_canonical` est une fonction pure, vérifiée sur une valeur de référence écrite à la main
+
+**Given** un dossier dont le manifeste est en phase `generation`, porte un schéma inconnu, ou dont `campaign` ou `judge.id` diffère de la campagne demandée ou du nom du dossier, ou dont les lignes portent plusieurs `manifest` ou plusieurs `schema`
+**When** l'import le traite
+**Then** le lot est refusé entier (`failed`, motif enregistré), sans aucune ligne écrite, et les autres dossiers continuent
+
+**Given** les dossiers `judgment-opus-replay`, `judgment-opus-replay-2` et `judgment-opus-replay-3`
+**When** l'import les rencontre
+**Then** il les saute sans lot et enregistre pour chacun l'avertissement « rejeu : pris en charge par CAP-10 »
+**And** `judgment-gemini-decision-replay-start`, `judgment-gemini-decision-replay-end` et tout autre suffixe s'importent comme des juges entiers
+
+**Given** l'option `--bench-repo <dépôt>` et un `code_commit` qui n'est pas un ancêtre de `bench_commit`, ou nul
+**When** l'import le traite
+**Then** il enregistre un avertissement, jamais un refus
+
+**Given** un dossier `judgment-nouveau-juge/` au format connu, jamais vu
+**When** la campagne est importée
+**Then** ses verdicts entrent au rôle A sans modification du code (CAP-8)
+
+### Story 8.4 : Importer les étiquettes et le rapport de calibration du banc
+
+*FRs : FR8.4 · AD-6, AD-9, AD-19, AD-20*
+
+En tant qu'Anaël,
+je veux que les étiquettes humaines et le rapport de calibration de la campagne s'importent après ses jugements,
+afin de pouvoir comparer les juges à la référence et consulter la calibration publiée par le banc.
+
+**Acceptance Criteria:**
+
+**Given** une campagne dont les jugements sont importés
+**When** `import bench` se poursuit
+**Then** `calibration/labels.jsonl` (`qb.label/1`) est importé après tous les dossiers de jugement, puis `calibration-report.json`, chacun en un lot (AD-9)
+
+**Given** les lignes de `labels.jsonl`
+**When** elles sont importées
+**Then** une ligne de la campagne dont la `key` a un item entre dans `label`, une ligne par item et par `author`, et l'`author` a sa ligne dans `annotator` ; `undecidable` est stocké comme valeur
+**And** une ligne d'une autre campagne (`key` qui ne commence pas par `<campagne>|`) est comptée « autre campagne », ni refusée ni stockée
+**And** une ligne `label: null` est comptée « à étiqueter », pas stockée
+**And** une ligne de la campagne dont la `key` n'a pas d'item est refusée avec son motif, et reprise à la commande suivante une fois l'item présent
+**And** chaque `key` étiquetée du pilote retrouve une `key` de jugement (test de contrat d'AD-19, sauté sans `$QUALITY_BENCH_DATA`)
+
+**Given** `calibration-report.json`
+**When** il est importé
+**Then** il est reconnu à son nom par l'analyseur `qb.calibration_report`, qui ne lit que ses champs utiles (dont TPR, TNR, π de Scott et l'intervalle de Newcombe de l'écart de biais) et ignore les autres clés ; un champ lu absent ou mal typé refuse le fichier
+**And** la ligne `calibration_report` est rattachée à `(campaign_id, bench_commit)` ; aucun calcul de `domain.metrics` ne la lit (AD-20)
+
+**Given** une campagne avec moins de 30 étiquettes positives ou négatives, ou moins de 3 annotateurs
+**When** l'import se termine
+**Then** le compte rendu signale chaque écart au protocole, sans rien refuser
+
+### Story 8.5 : Réimporter sans doublon, remplacer et reprendre un lot
+
+*FRs : FR8.5 · AD-7, AD-9*
+
+En tant qu'Anaël,
+je veux pouvoir relancer un import, remplacer un fichier corrigé ou reprendre un lot échoué sans créer de doublon,
+afin de garder une base fidèle au banc quoi qu'il arrive pendant l'import.
+
+**Acceptance Criteria:**
+
+**Given** une campagne importée au commit `213ff2b`
+**When** la même commande est relancée
+**Then** chaque fichier de même `sha256` pour `(campaign_id, bench_commit, chemin relatif)` est ignoré avec un message, et aucune ligne n'est ajoutée
+
+**Given** un fichier dont le `sha256` a changé sous le même `bench_commit`
+**When** l'import le rencontre
+**Then** il est refusé (« données modifiées sous le même `bench_commit` ») ; avec `--replace`, les lignes de son ancien lot sont supprimées et le nouveau lot importé dans la même transaction — seul cas de suppression
+
+**Given** un nouveau `bench_commit` pour la même campagne
+**When** il est importé
+**Then** de nouveaux lots sont créés sans toucher aux anciens
+
+**Given** un lot `failed`
+**When** Anaël lance `evaldojo import --retry <batch_id>` après correction du fichier
+**Then** le fichier est rejoué sans dupliquer de ligne
+**And** dans un même fichier, la première ligne d'une `dedup_key` est gardée et les suivantes refusées pour doublon
+
+**Given** une campagne importée à deux `bench_commit`, complète au premier seulement
+**When** la fonction de dépôt `latest_complete_commit(campaign_id)` est appelée
+**Then** elle renvoie le premier commit et sa date d'import ; une campagne est complète pour un commit quand chaque dossier de jugement importé, ses étiquettes et son rapport sont `committed` (AD-7, AD-9)
+**And** tant que la story 10.1 n'est pas livrée, les dossiers de rejeu sautés n'entrent pas dans ce compte
+
+### Story 8.6 : Importer les annotations d'un tableur
+
+*FRs : FR8.6 · AD-6, AD-9, AD-19*
+
+En tant qu'Anaël,
+je veux importer un fichier d'annotations tenu dans un tableur, au format fixé, sans conversion,
+afin d'ajouter des annotateurs à la référence humaine d'un jeu de données.
+
+**Acceptance Criteria:**
+
+**Given** un fichier CSV UTF-8 ou XLSX aux colonnes `item_id`, `annotator_id`, `label`, `critique`, `rubric_version`, `annotated_at`, `blind`
+**When** Anaël lance `evaldojo import annotations --dataset pilot-20261017 --file <fichier>`
+**Then** le fichier forme un `import_batch` ; chaque ligne valide entre dans `annotation` et chaque pseudonyme a sa ligne dans `annotator`
+**And** CSV et XLSX aux mêmes données donnent les mêmes lignes
+**And** `--dataset` est obligatoire, jamais déduit (AD-19)
+
+**Given** un fichier dont les en-têtes ne sont pas exactement ceux d'`ed.annotation/1`
+**When** l'import le lit
+**Then** le fichier est refusé entier, avec la liste des colonnes manquantes ou en trop (AD-9)
+
+**Given** une ligne sans `item_id` ou sans `annotator_id`, avec un `label` hors de `true`, `false`, `undecidable`, un `item_id` sans item dans le `dataset`, ou un doublon (même item, même annotateur, même `rubric_version`)
+**When** l'import la traite
+**Then** elle est refusée avec son motif et les autres lignes passent
+**And** une `critique` vide est acceptée (obligatoire seulement en open coding, règle de module)
+
+**Given** un auteur qui a déjà étiqueté un item dans `label` (banc)
+**When** le tableur lui donne une autre valeur pour le même item
+**Then** la ligne est refusée pour incohérence ; la même valeur est acceptée et l'item ne comptera qu'une fois (AD-6)
+
+**Given** aucune clé de fournisseur configurée
+**When** un import (banc ou annotations) est lancé
+**Then** il fonctionne sans aucun appel de LLM (CAP-11)
 
 ## Epic 10 : Stabilité d'un juge
 
@@ -169,6 +386,7 @@ afin de mesurer la stabilité d'un juge sans que ses rejeux faussent les autres 
 **Then** les verdicts des quatre dossiers portent `judge_id = opus`, `replay_index` 0, 1, 2 et 3, et `replay_group` égal au `blocking.judge.id` de leur manifeste
 **And** l'import traite le juge de base, puis ses rejeux par rang croissant, puis `labels.jsonl`, puis le rapport (AD-9)
 **And** les dossiers de rejeu que l'epic 8 sautait sont désormais importés, et l'avertissement « rejeu : pris en charge par CAP-10 » disparaît
+**And** ces dossiers entrent dans le compte de campagne complète de `latest_complete_commit` (story 8.5), et un juge de base qui a moins de 3 rejeux est signalé comme écart au protocole, sans refus (AD-9)
 
 **Given** un rejeu dont la clé d'instrument `(model_id, instrument_prompt_hash, rubric_version)` diffère de celle de l'original importé au même `bench_commit`, ou dont l'original n'est pas importé à ce commit
 **When** l'import le traite
