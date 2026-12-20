@@ -109,3 +109,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:29 · 10.3 · dev · lancé (dev-story Sonnet, worktree s10.3, branche story/10.3-delta) · 26f64d5
 - 2026-12-21 00:31 · 10.3 · dev · fini (84 tests, jinja2 3.1.6 ajouté, PR #17) · ee39df3
 - 2026-12-21 00:31 · 10.3 · second-avis · lancé · ee39df3
+- 2026-12-21 00:33 · 10.3 · CI · verte (3 OS, run 50695061519) · ee39df3
+- 2026-12-21 00:33 · 10.3 · second-avis · 2 medium (minimum interprétable arrondi sous le seuil, NaN classé au-dessus du bruit), 4 low · ee39df3
+- 2026-12-21 00:33 · 10.3 · review · lancée (Opus) · ee39df3
