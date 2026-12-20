@@ -1,0 +1,30 @@
+{# Seul gabarit d'affichage d'un écart (UX-DR1). Variable : delta (domain.metrics.Delta). #}
+<div class="delta">
+  <p class="delta-value">Écart : <strong>{{ delta.value | points(signed=True) }} points</strong></p>
+  <p class="delta-interval">Intervalle :
+    {% if delta.ci_low is not none and delta.ci_high is not none %}
+    {{ delta.ci_low | points(signed=True) }} à {{ delta.ci_high | points(signed=True) }} points
+    {% else %}{% include "absent.html" %}{% endif %}
+  </p>
+  <p class="delta-noise">Bruit :
+    {% if delta.noise is none %}non mesuré
+    {% else %}{% if delta.noise_verdicts is not none %}{{ delta.noise_verdicts }} verdicts sur {{ delta.noise.n_items }} ({{ delta.noise.value | points }} points){% else %}{{ delta.noise.value | points }} points{% endif %}{% endif %}
+  </p>
+  {% if delta.status == "above_noise" %}
+  <p class="delta-conclusion delta-above-noise">Conclusion : au-dessus du bruit.</p>
+  {% elif delta.status == "below_noise" %}
+  <p class="delta-conclusion delta-uninterpretable">Conclusion : non interprétable — écart inférieur au bruit.</p>
+  <p class="delta-reason">{% if delta.noise_verdicts is not none %}Il faudrait au moins {{ delta.noise_verdicts }} verdicts sur {{ delta.noise.n_items }}.{% else %}Il faudrait un écart d'au moins {{ delta.noise.value | points }} points.{% endif %}</p>
+  {% else %}
+  <p class="delta-conclusion delta-uninterpretable">Conclusion : non interprétable — bruit non mesuré.</p>
+  {% endif %}
+  <ul class="delta-judges">
+    {% for source in delta.noise_sources %}
+    <li><span class="judge-id">{{ source.judge_id }}</span> :
+      {% if source.noise is none %}non mesuré ({{ source.n_replays }} rejeu{{ "x" if source.n_replays > 1 }} sur {{ min_replays }} requis)
+      {% elif source.noise.value is float %}bruit {{ source.noise.value | points }} points
+      {% else %}bruit {{ (source.noise.value * source.noise.n_items) | int }} verdicts sur {{ source.noise.n_items }} ({{ source.noise.value | points }} points){% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
