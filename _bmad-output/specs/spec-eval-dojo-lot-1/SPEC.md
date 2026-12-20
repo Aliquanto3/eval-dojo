@@ -80,6 +80,8 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
 - Les verdicts `qb.judgment/1` du banc n'ont ni le texte du prompt ni de justification, car leur juge n'en produit pas : CAP-5 les affiche « absent ». Sur le pilote, le juge `opus-rationale` (`qb.judgment/2`) fournit le prompt, la justification et la version servie du modèle. Le modèle et les empreintes du gabarit et des réglages se trouvent dans le manifeste de jugement, que l'import lit : la clé d'instrument de ces verdicts est donc complète (AD-7), dérivée du manifeste par la correspondance unique d'AD-21.
 - Le socle d'architecture (`ARCHITECTURE-SPINE.md`) fixe la stack et les règles AD-1 à AD-25. Ses numéros sont cités tels quels, sans renumérotation.
 
+- Le bruit d'`opus` est mesuré sur le pilote (trois rejeux, PR #113 du banc) : deux passages identiques diffèrent de 9 à 12 verdicts sur 875. Aucun écart du banc de cette taille, dont les 7 entre `opus` et `opus-rationale`, n'est présenté comme un effet de l'instrument.
+
 ## Non-goals
 
 - Les modules 2 à 6, et avec eux l'écran d'annotation pour l'open coding (piste 3, prévu au module 2 et réutilisé au module 6), la dérive des entrées et l'évaluation d'agents.
@@ -99,7 +101,6 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
 
 - Le jeu français de 60 critères arrive pendant le lot, puisqu'Anaël recrute les deux annotateurs. Sinon, le plafond humain ne s'enseigne que sur des données anglaises, et le jeu français garde un seul annotateur.
 - Sur des étiquettes binaires, le τ-b de Kendall est égal au coefficient phi. C'est un point de cours de CAP-4.
-- Le banc livre au moins deux rejeux de plus d'`opus` (trois avec `opus-replay`) avant la story de CAP-10 : AD-15 en exige 3 pour mesurer un bruit. Ces rejeux disent aussi quelle part des 7 écarts entre `opus` et `opus-rationale` vient du gabarit. Sinon, CAP-10 s'enseigne sur des paquets publics et des exercices.
 
 ## Open Questions
 
