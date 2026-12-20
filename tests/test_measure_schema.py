@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import Engine, select
+from sqlalchemy import CheckConstraint, Engine, inspect, select
 from sqlalchemy.exc import IntegrityError
 
 from evaldojo.adapters.db import schema
@@ -190,6 +190,41 @@ def test_migration_matches_the_repository_metadata(migrated: Path) -> None:
     finally:
         engine.dispose()
     assert diff == []
+
+
+def test_migration_checks_and_defaults_match_the_repository_metadata(migrated: Path) -> None:
+    """``compare_metadata`` ne compare ni les CHECK ni les défauts : on les compare ici."""
+
+    def normalized(sql: object) -> str:
+        return " ".join(str(sql).split())
+
+    engine = create_db_engine(migrated)
+    try:
+        inspector = inspect(engine)
+        for table in schema.metadata.sorted_tables:
+            expected_checks = {
+                (constraint.name, normalized(constraint.sqltext))
+                for constraint in table.constraints
+                if isinstance(constraint, CheckConstraint)
+            }
+            actual_checks = {
+                (check["name"], normalized(check["sqltext"]))
+                for check in inspector.get_check_constraints(table.name)
+            }
+            assert actual_checks == expected_checks, table.name
+            expected_defaults = {
+                column.name: normalized(column.server_default.arg.text)  # type: ignore[union-attr]
+                for column in table.columns
+                if column.server_default is not None
+            }
+            actual_defaults = {
+                column["name"]: normalized(column["default"])
+                for column in inspector.get_columns(table.name)
+                if column["default"] is not None
+            }
+            assert actual_defaults == expected_defaults, table.name
+    finally:
+        engine.dispose()
 
 
 def _batch(**overrides: object) -> ImportBatch:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import tomllib
 from pathlib import Path
 
@@ -230,12 +231,8 @@ def test_domain_metrics_is_pure() -> None:
 # --- AD-6 : seul app.ingest écrit les neuf tables de mesure -------------------------------
 
 MEASURE_WRITER_MODULE = "evaldojo.adapters.db.measure_store"
-SQL_WRITE_CONSTRUCTS = (
-    "sqlalchemy.insert",
-    "sqlalchemy.update",
-    "sqlalchemy.delete",
-    "sqlalchemy.dialects.sqlite.insert",
-)
+SCHEMA_MODULE = "evaldojo.adapters.db.schema"
+SQL_WRITE_NAMES = frozenset({"insert", "update", "delete"})
 
 
 def _writer_methods() -> set[str]:
@@ -244,16 +241,94 @@ def _writer_methods() -> set[str]:
     return {name for name in vars(MeasureWriter) if name.startswith("add_")}
 
 
-def measure_write_violations(sources: dict[str, str]) -> list[str]:
-    """Entorses à AD-6 dans ``module -> code source``.
+def _measure_tables() -> tuple[str, ...]:
+    from evaldojo.adapters.db.schema import MEASURE_TABLES
 
-    Un appel à une méthode de ``MeasureWriter`` hors de ``evaldojo.app.ingest``, ou une
-    construction SQL d'écriture hors du dépôt ``adapters.db.measure_store``.
+    return MEASURE_TABLES
+
+
+def _textual_write_pattern(tables: tuple[str, ...]) -> re.Pattern[str]:
+    names = "|".join(tables)
+    return re.compile(
+        r"\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?"
+        rf"|delete\s+from)\s+(?:main\.)?[\"'`\[]?(?:{names})\b",
+        re.IGNORECASE,
+    )
+
+
+def _resolve(module: str, is_package: bool, node: ast.ImportFrom) -> str:
+    if not node.level:
+        return node.module or ""
+    base = module.split(".") if is_package else module.split(".")[:-1]
+    base = base[: len(base) - (node.level - 1)]
+    return ".".join([*base, node.module] if node.module else base)
+
+
+def _bindings(module: str, is_package: bool, tree: ast.AST, tables: tuple[str, ...]):
+    """Noms liés à un module ``sqlalchemy``, au module ``schema``, à une table de mesure,
+    et fonctions d'écriture importées de ``sqlalchemy`` ; plus les modules importés."""
+    sa_modules: set[str] = set()
+    schema_modules: set[str] = {"schema"}  # nom usuel, même importé autrement
+    table_names: set[str] = set()
+    write_functions: set[str] = set()
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                imported.add(alias.name)
+                bound = alias.asname or alias.name.split(".")[0]
+                if alias.name == SCHEMA_MODULE and alias.asname:
+                    schema_modules.add(bound)
+                elif _within(alias.name, "sqlalchemy"):
+                    sa_modules.add(bound)
+                elif _within(SCHEMA_MODULE, alias.name):
+                    schema_modules.add(bound)  # chemin complet evaldojo.adapters.db.schema
+        elif isinstance(node, ast.ImportFrom):
+            source = _resolve(module, is_package, node)
+            imported.add(source)
+            for alias in node.names:
+                full = f"{source}.{alias.name}"
+                imported.add(full)
+                bound = alias.asname or alias.name
+                if full == SCHEMA_MODULE:
+                    schema_modules.add(bound)
+                elif source == SCHEMA_MODULE and alias.name in tables:
+                    table_names.add(bound)
+                elif _within(source, "sqlalchemy"):
+                    if alias.name in SQL_WRITE_NAMES:
+                        write_functions.add(bound)
+                    else:
+                        sa_modules.add(bound)
+    return sa_modules, schema_modules, table_names, write_functions, imported
+
+
+def _root(node: ast.expr) -> ast.expr:
+    while isinstance(node, ast.Attribute | ast.Subscript | ast.Call):
+        node = node.func if isinstance(node, ast.Call) else node.value
+    return node
+
+
+def measure_write_violations(
+    sources: dict[str, str], packages: frozenset[str] = frozenset()
+) -> list[str]:
+    """Entorses à AD-6 dans ``module -> code source`` (``packages`` : modules ``__init__``).
+
+    - un appel à une méthode de ``MeasureWriter`` hors de ``evaldojo.app.ingest`` ;
+    - un import de ``adapters.db.schema`` hors de ``evaldojo.adapters.db`` ;
+    - hors du dépôt ``adapters.db.measure_store`` : ``insert``, ``update`` ou ``delete``
+      de SQLAlchemy sur une table de mesure (``schema.verdict.insert()``,
+      ``sa.insert(verdict)``, ``delete(table("label"))``…), ou un SQL textuel
+      ``INSERT``, ``UPDATE``, ``DELETE`` ou ``REPLACE`` sur l'une d'elles.
     """
     methods = _writer_methods()
+    tables = _measure_tables()
+    textual = _textual_write_pattern(tables)
     violations = []
     for module, source in sources.items():
         tree = ast.parse(source)
+        sa_modules, schema_modules, table_names, write_functions, imported = _bindings(
+            module, module in packages, tree, tables
+        )
         if not _within(module, "evaldojo.app.ingest"):
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call):
@@ -261,43 +336,69 @@ def measure_write_violations(sources: dict[str, str]) -> list[str]:
                     name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
                     if name in methods:
                         violations.append(f"{module} appelle {name}")
-        if module != MEASURE_WRITER_MODULE:
-            imported = _imports_of_tree(tree)
-            for construct in SQL_WRITE_CONSTRUCTS:
-                if construct in imported:
-                    violations.append(f"{module} importe {construct}")
-            for node in ast.walk(tree):
+        if not _within(module, "evaldojo.adapters.db") and any(
+            _within(name, SCHEMA_MODULE) for name in imported
+        ):
+            violations.append(f"{module} importe {SCHEMA_MODULE}")
+        if module == MEASURE_WRITER_MODULE:
+            continue
+
+        tainted = set(table_names)
+
+        def refers_to_table(
+            expr: ast.AST, tainted: set[str] = tainted, schema_modules: set[str] = schema_modules
+        ) -> bool:
+            for sub in ast.walk(expr):
+                if isinstance(sub, ast.Name) and sub.id in tainted:
+                    return True
+                if isinstance(sub, ast.Constant) and sub.value in tables:
+                    return True
                 if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr in {"insert", "update", "delete"}
-                    and isinstance(node.func.value, ast.Attribute)
-                    and isinstance(node.func.value.value, ast.Name)
-                    and node.func.value.value.id == "schema"
+                    isinstance(sub, ast.Attribute)
+                    and sub.attr in tables
+                    and isinstance(_root(sub), ast.Name)
+                    and _root(sub).id in schema_modules
                 ):
-                    violations.append(f"{module} écrit {node.func.value.attr}")
+                    return True
+            return False
+
+        for _ in range(3):  # alias simples : t = schema.verdict ; insert(t)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign | ast.AnnAssign) and node.value is not None:
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    if refers_to_table(node.value):
+                        tainted.update(t.id for t in targets if isinstance(t, ast.Name))
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if textual.search(node.value):
+                    violations.append(f"{module} écrit en SQL textuel : {node.value[:60]!r}")
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            arguments = [*node.args, *(keyword.value for keyword in node.keywords)]
+            if isinstance(func, ast.Name) and func.id in write_functions:
+                is_sa_write = True
+            elif isinstance(func, ast.Attribute) and func.attr in SQL_WRITE_NAMES:
+                root = _root(func.value)
+                is_sa_write = isinstance(root, ast.Name) and root.id in sa_modules
+                if not is_sa_write and refers_to_table(func.value):
+                    violations.append(f"{module} appelle .{func.attr}() sur une table de mesure")
+                    continue
+            else:
+                continue
+            if is_sa_write and any(refers_to_table(argument) for argument in arguments):
+                violations.append(f"{module} écrit une table de mesure par SQLAlchemy")
     return violations
-
-
-def _imports_of_tree(tree: ast.AST) -> set[str]:
-    found: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            found.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module)
-            found.update(f"{node.module}.{alias.name}" for alias in node.names)
-    return found
 
 
 def test_only_app_ingest_writes_measure_tables() -> None:
     assert {"add_verdicts", "add_import_batch", "add_labels"} <= _writer_methods()
-    sources = {
-        _module_name(path): path.read_text(encoding="utf-8")
-        for path in sorted(PACKAGE.rglob("*.py"))
-    }
+    paths = sorted(PACKAGE.rglob("*.py"))
+    sources = {_module_name(path): path.read_text(encoding="utf-8") for path in paths}
+    packages = frozenset(_module_name(path) for path in paths if path.name == "__init__.py")
     assert "evaldojo.app.ingest" in sources
-    assert measure_write_violations(sources) == []
+    assert measure_write_violations(sources, packages) == []
 
 
 @pytest.mark.parametrize(
@@ -306,8 +407,44 @@ def test_only_app_ingest_writes_measure_tables() -> None:
         ("evaldojo.web.app", "store.add_verdicts(rows)"),
         ("evaldojo.cli", "writer.add_import_batch(batch)"),
         ("evaldojo.app.judge_exercise", "store.add_verdicts([v])"),
-        ("evaldojo.adapters.ingest.bench", "from sqlalchemy import insert"),
         ("evaldojo.adapters.db.reports", "connection.execute(schema.verdict.delete())"),
+        # Contournements relevés en revue (second avis) :
+        (
+            "evaldojo.adapters.db.reports",
+            "import sqlalchemy as sa\nfrom evaldojo.adapters.db import schema\n"
+            "connection.execute(sa.insert(schema.verdict))",
+        ),
+        (
+            "evaldojo.adapters.db.reports",
+            "from evaldojo.adapters.db.schema import verdict\nconnection.execute(verdict.insert())",
+        ),
+        (
+            "evaldojo.adapters.db.reports",
+            "from sqlalchemy import text\n"
+            "connection.execute(text('INSERT INTO verdict (id) VALUES (:id)'))",
+        ),
+        # Variantes :
+        ("evaldojo.adapters.db.reports", "from .schema import label as t\nt.update()"),
+        (
+            "evaldojo.adapters.db.reports",
+            "from sqlalchemy.dialects.sqlite import insert\nfrom . import schema\n"
+            "insert(schema.item).on_conflict_do_nothing()",
+        ),
+        (
+            "evaldojo.adapters.db.reports",
+            "from sqlalchemy import delete, table\nconnection.execute(delete(table('annotation')))",
+        ),
+        (
+            "evaldojo.adapters.db.reports",
+            "import sqlalchemy\nfrom evaldojo.adapters.db import schema\n"
+            "target = schema.metadata.tables['import_batch']\n"
+            "connection.execute(sqlalchemy.update(target))",
+        ),
+        ("evaldojo.adapters.db.reports", "connection.exec_driver_sql('delete from dataset')"),
+        ("evaldojo.adapters.db.reports", "sql = 'UPDATE OR IGNORE \"item\" SET x = 1'"),
+        ("evaldojo.adapters.ingest.bench", "from evaldojo.adapters.db import schema"),
+        ("evaldojo.web.app", "import evaldojo.adapters.db.schema as s"),
+        ("evaldojo.cli", "from evaldojo.adapters.db.schema import metadata"),
     ],
 )
 def test_measure_write_rule_catches_violations(module: str, source: str) -> None:
@@ -320,7 +457,15 @@ def test_measure_write_rule_catches_violations(module: str, source: str) -> None
         ("evaldojo.app.ingest", "store.add_verdicts(rows)"),
         ("evaldojo.app.ingest.bench", "store.add_import_batch(batch)"),
         (MEASURE_WRITER_MODULE, "from sqlalchemy import insert\nschema.verdict.insert()"),
-        ("evaldojo.adapters.db.reports", "from sqlalchemy import select"),
+        (MEASURE_WRITER_MODULE, "connection.execute(text('INSERT INTO verdict DEFAULT VALUES'))"),
+        (
+            "evaldojo.adapters.db.reports",
+            "from sqlalchemy import select\nfrom . import schema\n"
+            "connection.execute(select(schema.verdict))",
+        ),
+        ("evaldojo.adapters.db.calls", "from sqlalchemy import insert\ninsert(llm_call)"),
+        ("evaldojo.adapters.db.calls", "row.update(status='item')\ncounts.update(verdict=1)"),
+        ("evaldojo.web.app", "message = 'Mettez à jour le jeu : update dataset_cache'"),
     ],
 )
 def test_measure_write_rule_accepts_allowed_code(module: str, source: str) -> None:

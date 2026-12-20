@@ -46,7 +46,7 @@ def upgrade() -> None:
         sa.Column("license", sa.Text(), nullable=True),
         sa.Column("attribution", sa.Text(), nullable=True),
         sa.Column("created_at", sa.Text(), nullable=False),
-        sa.CheckConstraint("kind IN ('bench', 'pack', 'content')", name="ck_dataset_kind"),
+        sa.CheckConstraint("kind IN ('bench', 'pack', 'content')", name=op.f("ck_dataset_kind")),
         _pk("dataset", "id"),
     )
     op.create_table(
@@ -64,9 +64,13 @@ def upgrade() -> None:
         sa.Column("warnings", sa.Text(), server_default=sa.text("'[]'"), nullable=False),
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("created_at", sa.Text(), nullable=False),
-        sa.CheckConstraint("kind IN ('bench', 'annotation', 'pack')", name="ck_import_batch_kind"),
-        sa.CheckConstraint("status IN ('committed', 'failed')", name="ck_import_batch_status"),
-        sa.CheckConstraint("accepted >= 0 AND refused >= 0", name="ck_import_batch_counts"),
+        sa.CheckConstraint(
+            "kind IN ('bench', 'annotation', 'pack')", name=op.f("ck_import_batch_kind")
+        ),
+        sa.CheckConstraint(
+            "status IN ('committed', 'failed')", name=op.f("ck_import_batch_status")
+        ),
+        sa.CheckConstraint("accepted >= 0 AND refused >= 0", name=op.f("ck_import_batch_counts")),
         _pk("import_batch", "id"),
     )
     op.create_index(
@@ -145,20 +149,22 @@ def upgrade() -> None:
         sa.Column("import_batch_id", sa.Text(), nullable=True),
         sa.Column("dedup_key", sa.Text(), nullable=False),
         sa.CheckConstraint(
-            "origin IN ('bench_import', 'public_pack', 'learner_run')", name="ck_verdict_origin"
+            "origin IN ('bench_import', 'public_pack', 'learner_run')",
+            name=op.f("ck_verdict_origin"),
         ),
-        sa.CheckConstraint("role IN ('A', 'B', 'C')", name="ck_verdict_role"),
+        sa.CheckConstraint("role IN ('A', 'B', 'C')", name=op.f("ck_verdict_role")),
         sa.CheckConstraint(
-            "judgment_type IN ('binary', 'pairwise', 'ordinal')", name="ck_verdict_judgment_type"
+            "judgment_type IN ('binary', 'pairwise', 'ordinal')",
+            name=op.f("ck_verdict_judgment_type"),
         ),
         sa.CheckConstraint(
             "(judgment_type = 'binary' AND value IN ('true', 'false', 'undecidable', 'invalid'))"
             " OR (judgment_type = 'pairwise' AND value IN ('A', 'B', 'tie', 'invalid'))"
             " OR (judgment_type = 'ordinal' AND (value = 'invalid'"
             " OR CAST(CAST(value AS INTEGER) AS TEXT) = value))",
-            name="ck_verdict_value",
+            name=op.f("ck_verdict_value"),
         ),
-        sa.CheckConstraint("replay_index >= 0", name="ck_verdict_replay_index"),
+        sa.CheckConstraint("replay_index >= 0", name=op.f("ck_verdict_replay_index")),
         _item_fk("verdict"),
         _fk("verdict", "judgment_manifest_id", "judgment_manifest"),
         _fk("verdict", "import_batch_id", "import_batch"),
@@ -178,7 +184,7 @@ def upgrade() -> None:
         sa.Column("bench_commit", sa.Text(), nullable=False),
         sa.Column("import_batch_id", sa.Text(), nullable=False),
         sa.Column("dedup_key", sa.Text(), nullable=False),
-        sa.CheckConstraint(HUMAN_VALUES, name="ck_label_value"),
+        sa.CheckConstraint(HUMAN_VALUES, name=op.f("ck_label_value")),
         _item_fk("label"),
         _fk("label", "author", "annotator"),
         _fk("label", "import_batch_id", "import_batch"),
@@ -199,7 +205,7 @@ def upgrade() -> None:
         sa.Column("blind", sa.Boolean(), nullable=True),
         sa.Column("import_batch_id", sa.Text(), nullable=True),
         sa.Column("dedup_key", sa.Text(), nullable=False),
-        sa.CheckConstraint(HUMAN_VALUES, name="ck_annotation_value"),
+        sa.CheckConstraint(HUMAN_VALUES, name=op.f("ck_annotation_value")),
         _item_fk("annotation"),
         _fk("annotation", "annotator_id", "annotator"),
         _fk("annotation", "import_batch_id", "import_batch"),
