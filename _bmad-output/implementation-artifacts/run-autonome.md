@@ -39,13 +39,14 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 
 - Arborescence et noms : ceux du socle (`src/evaldojo/{domain,ports,app,adapters,web}`, `cli.py`, `migrations/`) ; colonnes de `verdict` = AD-21 exactement (8.2).
 - Fonctions de dépôt nommées par les stories, à ne pas renommer : `latest_complete_commit` (8.5), `verdicts_for_metrics` et `replay_passes` (10.1).
+- Lecteurs de la base dans `adapters.db` (seul à importer `adapters.db.schema`) ; écriture par `SqlMeasureWriter` seul, appelé par `app.ingest` seul (8.2).
 - `domain.hashing.sha256_canonical` (8.3) ; `domain.metrics.test_retest_noise` et `Noise` (10.2) ; `domain.metrics.Delta` et `web/templates/delta.html` (10.3) ; `domain.metrics.wilson` (10.4).
 - Avertissement d'import des rejeux jusqu'à 10.1 : texte exact « rejeu : pris en charge par CAP-10 ».
 
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : 8.2 en revue, 10.3 en développement ; ensuite 8.3.
+- **Intention courante** : 8.3 en développement, 10.3 en revue ; ensuite V3 (8.4 · 8.5).
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -112,3 +113,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:33 · 10.3 · CI · verte (3 OS, run 50695061519) · ee39df3
 - 2026-12-21 00:33 · 10.3 · second-avis · 2 medium (minimum interprétable arrondi sous le seuil, NaN classé au-dessus du bruit), 4 low · ee39df3
 - 2026-12-21 00:33 · 10.3 · review · lancée (Opus) · ee39df3
+- 2026-12-21 00:35 · 8.2 · review · approuvée, 2 Important corrigés (test AD-6 durci, noms de CHECK doublés), rebase sur 26f64d5 ; CI verte run 50695311688 · 85df424
+- 2026-12-21 00:35 · 8.2 · fusion · PR #16 MERGED · 7892a78
+- 2026-12-21 00:35 · 8.2 · décision · lecteurs de la base (latest_complete_commit, verdicts_for_metrics, replay_passes) dans adapters.db, seul module autorisé à importer le schéma (AD-6 durci) · 7892a78
+- 2026-12-21 00:35 · 8.3 · dev · lancé (dev-story Opus, worktree s8.3, branche story/8.3-import-bench) · 7892a78

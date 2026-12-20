@@ -58,8 +58,8 @@ development_status:
 
   epic-8: in-progress
   8-1-mettre-en-place-le-projet-et-son-exploitation-locale: done
-  8-2-créer-le-schéma-des-données-de-mesure: review
-  8-3-importer-les-jugements-d-une-campagne-du-banc: backlog
+  8-2-créer-le-schéma-des-données-de-mesure: done
+  8-3-importer-les-jugements-d-une-campagne-du-banc: in-progress
   8-4-importer-les-étiquettes-et-le-rapport-de-calibration-du-banc: backlog
   8-5-réimporter-sans-doublon-remplacer-et-reprendre-un-lot: backlog
   8-6-importer-les-annotations-d-un-tableur: backlog
