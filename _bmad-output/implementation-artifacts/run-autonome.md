@@ -91,3 +91,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:17 · 8.2 · dev · lancé (dev-story Opus, worktree s8.2, branche story/8.2-schema) · 89e0dc2
 - 2026-12-21 00:18 · run · décision · 10.2 avancée de V5 à V1 (dépend seulement de 8.1, fichiers disjoints de 8.2 : domain/metrics, packs/) · —
 - 2026-12-21 00:18 · 10.2 · dev · lancé (dev-story Sonnet, worktree s10.2, branche story/10.2-bruit) · 89e0dc2
+- 2026-12-21 00:21 · 8.1 · CI main · verte après fusion · 89e0dc2
+- 2026-12-21 00:21 · 10.2 · dev · fini (64 tests, 2 sautés sans QUALITY_BENCH_DATA, PR #15) · b3a72ba
+- 2026-12-21 00:21 · 10.2 · second-avis · lancé · b3a72ba
