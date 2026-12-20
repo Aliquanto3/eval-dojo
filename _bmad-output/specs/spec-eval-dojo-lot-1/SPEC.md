@@ -6,6 +6,7 @@ companions:
   - protocole-validation-juge.md
   - carte-outils-module-1.md
   - ../../forge/eval-dojo/positionnement/protocole.md
+  - ../../planning-artifacts/architecture/architecture-EvalDojo-2026-12-20/ARCHITECTURE-SPINE.md
 sources:
   - ../../forge/eval-dojo-reprise-recherche/forged-idea.md
   - ../../../docs/pistes-veille.md
@@ -75,6 +76,8 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
 - Les seuils du banc du 2026-10-25 (accord ≥ 0,95, biais Qwen ≤ 5 points) restent affichés comme en vigueur jusqu'à la note de décision. La règle qui les remplacera prend une forme imposée : un seuil par type d'erreur, jugé sur la borne basse de son intervalle ; un test d'écart entre groupes ; une stabilité mesurée.
 - Aucun outil du marché n'est intégré au lot 1 : CAP-4 et CAP-6 portent sur des données précalculées.
 - Interface et contenus sont en français, code et identifiants en anglais. Un jeu n'entre que si sa licence est établie, attribution comprise (CC-BY-4.0).
+- Les verdicts `qb.judgment/1` du banc n'ont ni le texte du prompt ni de justification, car leur juge n'en produit pas : CAP-5 les affiche « absent ». Sur le pilote, le juge `opus-rationale` (`qb.judgment/2`) fournit le prompt, la justification et la version servie du modèle. Le modèle et les empreintes du gabarit et des réglages se trouvent dans le manifeste de jugement, que l'import lit : la clé d'instrument de ces verdicts est donc complète (AD-7 du socle).
+- Le socle d'architecture (`ARCHITECTURE-SPINE.md`) fixe la stack et les règles AD-1 à AD-25. Ses numéros sont cités tels quels, sans renumérotation.
 
 ## Non-goals
 
@@ -95,10 +98,10 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
 
 - Le jeu français de 60 critères arrive pendant le lot, puisqu'Anaël recrute les deux annotateurs. Sinon, le plafond humain ne s'enseigne que sur des données anglaises, et le jeu français garde un seul annotateur.
 - Sur des étiquettes binaires, le τ-b de Kendall est égal au coefficient phi. C'est un point de cours de CAP-4.
-- La stack n'est pas choisie : elle se décidera dans `bmad-architecture`.
 
 ## Open Questions
 
-- Les verdicts de `slm-quality-bench` portent-ils le prompt et la justification du juge ? Sinon, CAP-5 affichera « absent » et ces champs deviendront une demande au banc.
-- HelpSteer3 note sur 7 niveaux (−3 à +3) : faut-il enseigner l'accord sur l'échelle entière (α ordinal), sur le seul signe de la préférence, ou les deux ? C'est un choix de contenu, qui revient à Anaël.
+- HelpSteer3 note sur 7 niveaux (−3 à +3) : faut-il enseigner l'accord sur l'échelle entière (α ordinal), sur le seul signe de la préférence, ou les deux ? C'est un choix de contenu, qui revient à Anaël. Le socle couvre les deux options.
 - Quels sont la `temperature` et les `logprobs` réels de gpt-5.5, sur lesquels la documentation se contredit ? Un appel de test est nécessaire avant de figer le correcteur.
+- Le socle lit-il le manifeste de jugement du banc et le format `qb.judgment/2` (AD-8, AD-9), et comment `config_hash` et `prompt_template_hash` y deviennent-ils `instrument_prompt_hash` (AD-21) ? Son relevé du banc date d'une copie qui avait 41 commits de retard et doit être refait. Cette mise à jour revient à `bmad-architecture`.
+- La banque d'items et ses corrigés seront lisibles dans un dépôt public avant la passation. Faut-il un dépôt de contenu privé ou un paquet chiffré ? À trancher avant d'ouvrir le mode précalculé à d'autres apprenants.

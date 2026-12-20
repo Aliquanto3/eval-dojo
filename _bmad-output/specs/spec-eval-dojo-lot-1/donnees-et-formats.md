@@ -14,21 +14,24 @@
   - un juge qui répond toujours « vrai » obtient 88 % d'accord ;
   - Opus refuse les 12 réponses fausses, mais la borne basse de Wilson pour 12 sur 12 est de 76 % ;
   - l'écart de Gemini Decision 2 (+6 points, soit 100 % contre 94 %) a un intervalle de confiance d'environ −2 à +16 points (méthode de Newcombe). Avec 50 réponses par groupe, un seul désaccord vaut 2 points : le rejet du 2026-12-16 repose sur un désaccord unique, à l'intérieur du bruit ;
-  - la référence n'a qu'un seul annotateur.
+  - la référence n'a qu'un seul annotateur ;
+  - `opus-rationale`, qui ne diffère d'`opus` que par la justification demandée, rend le même verdict sur 868 unités sur 875 : 7 verdicts changent avec le seul gabarit, ce qui illustre la leçon « le harnais fait partie de l'instrument ».
 
 ## Contrat d'import du banc
 
-- Le lot 1 lit trois éléments : les étiquettes `qb.label/1`, les jugements par juge et `calibration-report.json`. Ils sont désignés par l'identifiant de la campagne et le commit du banc.
+- Le lot 1 lit quatre éléments : les étiquettes `qb.label/1`, les jugements par juge (`qb.judgment/1`, et `qb.judgment/2` pour `opus-rationale`), le manifeste de jugement de chaque juge (`judgment-<juge>/manifest.json`, `qb.manifest/1` en phase `judgment`) et `calibration-report.json`. Ils sont désignés par l'identifiant de la campagne et le commit du banc.
+- Le manifeste de jugement fournit le modèle, `config_hash` (modèle et réglages qui changent un verdict), `prompt_template_hash` (gabarit seul, le même pour toutes les unités) et le jeu (`blocking.set`), qui tient lieu de version de grille. Chaque verdict le désigne par son champ `manifest`.
 - Il ne contient aucun code propre au banc : un format inconnu est refusé, jamais deviné.
-- Ce que le banc doit produire en plus (demande validée le 2026-12-20, portée dans `slm-quality-bench`) :
+- Ce que le banc doit produire en plus (demande validée le 2026-12-20). L'epic 11 du banc a outillé les quatre premiers points : tirage stratifié, étiquetage par plusieurs annotateurs, entrée `gemini-decision-replay` et rapport enrichi (voir le `CHANGELOG.md` du banc) :
   - au moins 30 réponses fausses étiquetées, tirées par tirage stratifié ;
   - un sous-ensemble de 60 critères étiqueté par au moins 3 personnes ;
   - les rejeux `opus-replay` et `gemini-decision-replay` ;
-  - dans le rapport de calibration : TPR, TNR, π de Scott et l'intervalle de confiance de l'écart de biais.
+  - dans le rapport de calibration : TPR, TNR, π de Scott et l'intervalle de confiance de l'écart de biais ;
+  - pour les verdicts, demande du 2026-12-20, **livrée le jour même** (story H du banc, PR #108). Le juge distinct `opus-rationale` a le même modèle et les mêmes réglages qu'`opus` ; il donne le verdict, puis la justification. Ses lignes `qb.judgment/2` (`judgment-opus-rationale/judgment.jsonl`) ajoutent `rationale`, `prompt` (`{system, user}` tels qu'envoyés) et `model_version`, nuls pour une question privée. Sur le pilote : 875 lignes, aucune en erreur, pour 4,10 $. `opus` reste inchangé.
 
 ## Champs d'un verdict (visionneuse, CAP-5)
 
-`judge_id`, `model` (daté), `provider`, `date`, `prompt_hash`, `rubric_version`, `prompt` (texte), `output` (sortie jugée), `verdict`, `rationale` (justification), `campaign_id` et `bench_commit`. Un champ que l'import ne fournit pas reste vide dans les données et s'affiche « absent » à l'écran.
+`judge_id`, `model_id` (daté), `provider`, `judged_at`, `instrument_prompt_hash`, `rubric_version`, `prompt_text`, `output_text` (sortie jugée), `value` (verdict), `rationale` (justification), `campaign_id` et `bench_commit`. La liste complète des colonnes et des valeurs admises est fixée par AD-21 du socle, qui fait foi. Un champ que l'import ne fournit pas est stocké `NULL` et s'affiche « absent » à l'écran (AD-8).
 
 ## Format d'une annotation (import depuis un tableur)
 
