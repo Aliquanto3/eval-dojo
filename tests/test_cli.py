@@ -184,3 +184,31 @@ def test_app_startup_also_refuses_a_database_not_at_head(settings) -> None:
 
     with pytest.raises(DatabaseNotReadyError), TestClient(create_app(settings)):
         pass
+
+
+@pytest.mark.parametrize("command", ["migrate", "backup", "serve"])
+def test_commands_reject_a_file_that_is_not_sqlite(
+    data_dir: Path, fake_uvicorn: FakeUvicorn, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    data_dir.mkdir()
+    (data_dir / "evaldojo.sqlite3").write_text("pas une base", encoding="utf-8")
+
+    assert cli.main([command]) == 1
+
+    assert "n'est pas une base SQLite lisible" in capsys.readouterr().err
+    assert fake_uvicorn.calls == []
+
+
+def test_migrate_explains_missing_migrations_dir(
+    data_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import evaldojo.adapters.db.migrations as migrations
+
+    monkeypatch.setattr(migrations, "MIGRATIONS_DIR", tmp_path / "absent")
+
+    assert cli.main(["migrate"]) == 1
+
+    assert "Migrations introuvables" in capsys.readouterr().err

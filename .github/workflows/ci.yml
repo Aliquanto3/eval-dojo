@@ -54,5 +54,6 @@ jobs:
         run: |
           uv run python -c "from evaldojo.adapters.db.migrations import script_heads; heads = script_heads(); print('têtes :', heads); assert len(heads) == 1, heads"
           uv run evaldojo migrate
+          uv run python -c "from evaldojo.adapters.db.migrations import schema_status; from evaldojo.settings import Settings; status = schema_status(Settings().database_path); print('révision :', status.current); assert status.at_head, status"
           uv run evaldojo migrate
           uv run evaldojo backup

@@ -16,8 +16,13 @@ from alembic.script import ScriptDirectory
 
 from evaldojo.adapters.db.engine import create_db_engine, sqlite_url
 
-# src/evaldojo/adapters/db/migrations.py -> racine du dépôt
+# src/evaldojo/adapters/db/migrations.py -> racine du dépôt : le projet s'exécute depuis
+# son clone (``uv sync`` installe le paquet en mode éditable), pas depuis une roue.
 MIGRATIONS_DIR = Path(__file__).parents[4] / "migrations"
+
+
+class MigrationsNotFoundError(RuntimeError):
+    """Le dossier ``migrations/`` est introuvable (paquet installé hors du dépôt)."""
 
 
 @dataclass(frozen=True)
@@ -31,6 +36,11 @@ class SchemaStatus:
 
 
 def _alembic_config(database_path: Path | None = None) -> Config:
+    if not (MIGRATIONS_DIR / "env.py").is_file():
+        raise MigrationsNotFoundError(
+            f"Migrations introuvables sous {MIGRATIONS_DIR} : lancez EvalDojo depuis son dépôt "
+            "cloné (« uv sync » puis « uv run evaldojo »)."
+        )
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     if database_path is not None:

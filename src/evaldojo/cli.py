@@ -6,14 +6,16 @@ Les stories d'import ajoutent leurs sous-commandes à ``import`` via ``_add_impo
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 
 import uvicorn
+from sqlalchemy.exc import DatabaseError
 
 from evaldojo import __version__
 from evaldojo.adapters.db.backup import backup_database
-from evaldojo.adapters.db.migrations import upgrade_to_head
+from evaldojo.adapters.db.migrations import MigrationsNotFoundError, upgrade_to_head
 from evaldojo.settings import Settings
 from evaldojo.web.app import DatabaseNotReadyError, create_app, ensure_database_ready
 
@@ -107,7 +109,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if handler is None:
         parser.print_help()
         return 0
-    return handler(args, Settings())
+    settings = Settings()
+    try:
+        return handler(args, settings)
+    except MigrationsNotFoundError as error:
+        _error(str(error))
+        return 1
+    except sqlite3.DatabaseError, DatabaseError:
+        _error(f"Ce fichier n'est pas une base SQLite lisible : {settings.database_path}")
+        return 1
 
 
 if __name__ == "__main__":
