@@ -36,7 +36,7 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
   - **intent:** Sur les mêmes étiquettes précalculées, l'apprenant calcule l'accord brut (le score d'alignement de LangSmith), le τ de Kendall (Kiln), le kappa ou π de Scott, puis TPR et TNR avec leurs intervalles de Wilson, et il explique l'écart entre ces chiffres.
   - **success:** Sur le pilote du banc, l'exercice montre qu'un juge qui répond toujours « vrai » obtient 88 % d'accord brut et un kappa nul, et l'apprenant doit l'expliquer par écrit. L'exercice existe aussi sur MT-Bench. Les valeurs attendues sont vérifiées par des tests.
 - **CAP-5**
-  - **intent:** L'apprenant ouvre n'importe quel verdict précalculé dans une visionneuse en lecture seule qui réunit, sur un seul écran, le prompt, la sortie jugée, la justification du juge, le modèle daté, le hash du prompt, la version de la grille et la fiche d'instrument du juge.
+  - **intent:** L'apprenant ouvre n'importe quel verdict précalculé dans une visionneuse en lecture seule qui réunit, sur un seul écran, le prompt, la sortie jugée, la justification du juge, le modèle (daté quand la source le date) et sa version servie, le hash du prompt, la version de la grille et la fiche d'instrument du juge.
   - **success:** Chacun des 6 juges du pilote s'ouvre dans la visionneuse. Un champ que l'import n'a pas fourni s'affiche « absent », jamais vide ni inventé.
 - **CAP-6**
   - **intent:** L'apprenant consulte la carte « quel outil pour quel geste » du module 1 et fait son mini-exercice précalculé.
@@ -49,7 +49,7 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
   - **success:** Une campagne désignée par son identifiant et son commit s'importe sans code propre au banc. Un nouveau juge calibré entre au rôle A seulement. Un fichier d'annotations au format fixé s'importe sans conversion, et une ligne invalide est refusée avec son motif.
 - **CAP-9**
   - **intent:** L'apprenant qualifie la référence humaine : α de Krippendorff dès 2 annotateurs, puis plafond humain et alt-test dès 3.
-  - **success:** Les calculs tournent sur MT-Bench, sur la partie française de HelpSteer3 et, dès qu'il existe, sur le jeu français de 60 critères. Les valeurs de référence publiées sont retrouvées, par exemple l'accord brut de MT-Bench, de 63 % ou 81 % selon le traitement des égalités.
+  - **success:** Les calculs tournent sur MT-Bench, sur la partie française de HelpSteer3, où l'accord se mesure à la fois sur l'échelle à 7 niveaux (α ordinal) et sur le seul signe de la préférence, et, dès qu'il existe, sur le jeu français de 60 critères. Les valeurs de référence publiées sont retrouvées, par exemple l'accord brut de MT-Bench, de 63 % ou 81 % selon le traitement des égalités.
 - **CAP-10**
   - **intent:** L'apprenant mesure la stabilité d'un juge par test-retest sur les rejeux du banc et en déduit l'écart minimal interprétable.
   - **success:** L'application refuse d'interpréter un écart inférieur au bruit mesuré et affiche ce bruit à côté de l'écart.
@@ -70,13 +70,14 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
 
 - Application locale, pour un seul utilisateur, sans authentification. Seuls les appels de LLM quittent le PC. Les clés de chaque fournisseur sont lues dans un `.env` non versionné.
 - L'application est agnostique du fournisseur. Les familles Anthropic, compatible OpenAI (OpenAI, Azure, MiMo, Mistral, Ollama, `llama-server`) et Gemini doivent fonctionner. Le passage à l'étape hébergée doit se faire sans réécriture : conteneur, identité externe.
-- Le rôle A ne fait jamais d'appel en direct. Tout verdict porte le modèle daté, la date, le hash du prompt et la version de la grille. Aucune tendance ne traverse un changement de juge.
+- Le rôle A ne fait jamais d'appel en direct. Tout verdict porte le modèle, la date, le hash du prompt et la version de la grille. Aucune tendance ne traverse un changement de juge.
+- Écart au rôle A : les identifiants de modèle du banc ne sont pas datés (`claude-opus-5-5`, `gemini-decision-2`) et sont importés tels quels ; la règle du modèle daté ne s'impose qu'au rôle C (AD-3, AD-21). Un changement de version servie sous le même nom n'est donc visible que par `model_version`, fourni par `opus-rationale` seul, et une série qui en porte plusieurs s'affiche « version servie variable » (AD-7).
 - Le correcteur réunit deux familles de modèles aux versions épinglées. Les préversions et les noms non datés en sont exclus.
 - Rien n'entre dans l'application qu'Anaël n'ait relu et ne sache défendre. Claude ne propose ni les seuils du banc ni de brouillon de note de décision.
 - Les seuils du banc du 2026-10-25 (accord ≥ 0,95, biais Qwen ≤ 5 points) restent affichés comme en vigueur jusqu'à la note de décision. La règle qui les remplacera prend une forme imposée : un seuil par type d'erreur, jugé sur la borne basse de son intervalle ; un test d'écart entre groupes ; une stabilité mesurée.
 - Aucun outil du marché n'est intégré au lot 1 : CAP-4 et CAP-6 portent sur des données précalculées.
 - Interface et contenus sont en français, code et identifiants en anglais. Un jeu n'entre que si sa licence est établie, attribution comprise (CC-BY-4.0).
-- Les verdicts `qb.judgment/1` du banc n'ont ni le texte du prompt ni de justification, car leur juge n'en produit pas : CAP-5 les affiche « absent ». Sur le pilote, le juge `opus-rationale` (`qb.judgment/2`) fournit le prompt, la justification et la version servie du modèle. Le modèle et les empreintes du gabarit et des réglages se trouvent dans le manifeste de jugement, que l'import lit : la clé d'instrument de ces verdicts est donc complète (AD-7 du socle).
+- Les verdicts `qb.judgment/1` du banc n'ont ni le texte du prompt ni de justification, car leur juge n'en produit pas : CAP-5 les affiche « absent ». Sur le pilote, le juge `opus-rationale` (`qb.judgment/2`) fournit le prompt, la justification et la version servie du modèle. Le modèle et les empreintes du gabarit et des réglages se trouvent dans le manifeste de jugement, que l'import lit : la clé d'instrument de ces verdicts est donc complète (AD-7), dérivée du manifeste par la correspondance unique d'AD-21.
 - Le socle d'architecture (`ARCHITECTURE-SPINE.md`) fixe la stack et les règles AD-1 à AD-25. Ses numéros sont cités tels quels, sans renumérotation.
 
 ## Non-goals
@@ -98,10 +99,9 @@ Une douleur à résoudre. Anaël ne sait ni défendre ni relire les choix d'éva
 
 - Le jeu français de 60 critères arrive pendant le lot, puisqu'Anaël recrute les deux annotateurs. Sinon, le plafond humain ne s'enseigne que sur des données anglaises, et le jeu français garde un seul annotateur.
 - Sur des étiquettes binaires, le τ-b de Kendall est égal au coefficient phi. C'est un point de cours de CAP-4.
+- Le banc livre au moins deux rejeux de plus d'`opus` (trois avec `opus-replay`) avant la story de CAP-10 : AD-15 en exige 3 pour mesurer un bruit. Ces rejeux disent aussi quelle part des 7 écarts entre `opus` et `opus-rationale` vient du gabarit. Sinon, CAP-10 s'enseigne sur des paquets publics et des exercices.
 
 ## Open Questions
 
-- HelpSteer3 note sur 7 niveaux (−3 à +3) : faut-il enseigner l'accord sur l'échelle entière (α ordinal), sur le seul signe de la préférence, ou les deux ? C'est un choix de contenu, qui revient à Anaël. Le socle couvre les deux options.
-- Quels sont la `temperature` et les `logprobs` réels de gpt-5.5, sur lesquels la documentation se contredit ? Un appel de test est nécessaire avant de figer le correcteur.
-- Le socle lit-il le manifeste de jugement du banc et le format `qb.judgment/2` (AD-8, AD-9), et comment `config_hash` et `prompt_template_hash` y deviennent-ils `instrument_prompt_hash` (AD-21) ? Son relevé du banc date d'une copie qui avait 41 commits de retard et doit être refait. Cette mise à jour revient à `bmad-architecture`.
+- Quel modèle tient la seconde place du correcteur, à côté d'Opus 5.5 ? gpt-5.5 n'est plus présumé. Arbitrages d'Anaël du 2026-12-20 : la liste des candidats est commune avec le remplacement de MiMo dans `slm-quality-bench`, complétée par des modèles phares d'autres familles qu'Anthropic (dont un GPT-6.x et un Gemini 4 ; gpt-5.5 est écarté, la famille GPT-5 étant dépassée). Un candidat n'est admissible que sous un identifiant daté, hors préversion : les noms de Gemini 4 relevés jusqu'ici ne sont pas datés. L'appel de test des réglages (`temperature`, `logprobs`, sortie structurée) se fait une fois par modèle, pour les deux projets. La calibration du banc présélectionne, et ses verdicts entrent au rôle A. Le choix se fait par un essai comparatif de 2 ou 3 candidats sur la partie « mise au point » du jeu de CAP-14, la partie « test » restant intacte (AD-25), avant la story de notation en direct de CAP-2. Reste à arrêter la liste.
 - La banque d'items et ses corrigés seront lisibles dans un dépôt public avant la passation. Faut-il un dépôt de contenu privé ou un paquet chiffré ? À trancher avant d'ouvrir le mode précalculé à d'autres apprenants.
