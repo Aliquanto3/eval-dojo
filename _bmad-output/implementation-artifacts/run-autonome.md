@@ -94,3 +94,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:21 · 8.1 · CI main · verte après fusion · 89e0dc2
 - 2026-12-21 00:21 · 10.2 · dev · fini (64 tests, 2 sautés sans QUALITY_BENCH_DATA, PR #15) · b3a72ba
 - 2026-12-21 00:21 · 10.2 · second-avis · lancé · b3a72ba
+- 2026-12-21 00:25 · 10.2 · second-avis · 1 medium (clé d'instrument du test pilote ≠ AD-21), 3 low · b3a72ba
+- 2026-12-21 00:25 · 10.2 · CI · verte (3 OS, run 50694028883) · b3a72ba
+- 2026-12-21 00:25 · 10.2 · review · lancée (Opus) · b3a72ba
