@@ -26,7 +26,7 @@
   - un sous-ensemble de 60 critères étiqueté par au moins 3 personnes ;
   - les rejeux `opus-replay` et `gemini-decision-replay` ;
   - dans le rapport de calibration : TPR, TNR, π de Scott et l'intervalle de confiance de l'écart de biais ;
-  - pour les verdicts, ajout du 2026-12-20 consigné dans `docs/deferred-work.md` du banc : le texte du prompt envoyé au juge, pour les questions publiques seulement ; une justification, qui n'existe pas aujourd'hui (le juge renvoie `{"verdict": booléen}`) ; la version du modèle effectivement servie. Une justification change la sortie du juge, donc l'instrument : elle passerait par un juge distinct lancé sur le pilote, ce qui reste à décider par Anaël.
+  - pour les verdicts, ajout du 2026-12-20 consigné dans `docs/deferred-work.md` du banc : le texte du prompt envoyé au juge, pour les questions publiques seulement ; une justification, qui n'existe pas aujourd'hui (le juge renvoie `{"verdict": booléen}`) ; la version du modèle effectivement servie. Une justification change la sortie du juge, donc l'instrument : elle passe donc par un juge distinct lancé sur le pilote par l'API Anthropic, sans toucher à `opus` (décision d'Anaël du 2026-12-20).
 
 ## Champs d'un verdict (visionneuse, CAP-5)
 
