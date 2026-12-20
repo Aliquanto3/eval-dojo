@@ -107,3 +107,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:29 · 8.2 · review · lancée (Opus, avec rebase sur 26f64d5) · bc5df4f
 - 2026-12-21 00:29 · run · décision · 10.3 avancée (dépend seulement de 10.2 ; fichiers web/templates et domain/metrics disjoints de 8.2) · —
 - 2026-12-21 00:29 · 10.3 · dev · lancé (dev-story Sonnet, worktree s10.3, branche story/10.3-delta) · 26f64d5
+- 2026-12-21 00:31 · 10.3 · dev · fini (84 tests, jinja2 3.1.6 ajouté, PR #17) · ee39df3
+- 2026-12-21 00:31 · 10.3 · second-avis · lancé · ee39df3
