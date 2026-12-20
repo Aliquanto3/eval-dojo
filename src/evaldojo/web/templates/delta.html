@@ -14,7 +14,7 @@
   <p class="delta-conclusion delta-above-noise">Conclusion : au-dessus du bruit.</p>
   {% elif delta.status == "below_noise" %}
   <p class="delta-conclusion delta-uninterpretable">Conclusion : non interprétable — écart inférieur au bruit.</p>
-  <p class="delta-reason">{% if delta.noise_verdicts is not none %}Il faudrait au moins {{ delta.noise_verdicts }} verdicts sur {{ delta.noise.n_items }}.{% else %}Il faudrait un écart d'au moins {{ delta.noise.value | points }} points.{% endif %}</p>
+  <p class="delta-reason">{% if delta.noise_verdicts is not none %}Il faudrait au moins {{ delta.noise_verdicts }} verdicts sur {{ delta.noise.n_items }}.{% else %}Il faudrait un écart d'au moins {{ delta.noise.value | points(round_up=True) }} points.{% endif %}</p>
   {% else %}
   <p class="delta-conclusion delta-uninterpretable">Conclusion : non interprétable — bruit non mesuré.</p>
   {% endif %}

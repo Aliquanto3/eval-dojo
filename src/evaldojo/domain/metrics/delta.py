@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -57,7 +58,7 @@ class Delta:
         """Bruit en verdicts sur ``noise.n_items`` ; ``None`` si le bruit est une métrique."""
         if self.noise is None or not isinstance(self.noise.value, Fraction):
             return None
-        return int(self.noise.value * self.noise.n_items)
+        return math.ceil(self.noise.value * self.noise.n_items)
 
 
 def delta_with_noise(
@@ -70,10 +71,21 @@ def delta_with_noise(
     if not noise_sources:
         raise ValueError("un écart concerne au moins un juge")
     noises = [source.noise for source in noise_sources]
+    _require_finite(
+        {"valeur": value, "borne basse": ci_low, "borne haute": ci_high}
+        | {f"bruit de {s.judge_id}": s.noise.value for s in noise_sources if s.noise is not None}
+    )
     noise: Noise | None = None
     if all(item is not None for item in noises):
         noise = max((item for item in noises if item is not None), key=lambda n: float(n.value))
     return Delta(value, ci_low, ci_high, noise, tuple(noise_sources))
+
+
+def _require_finite(values: dict[str, Fraction | float | None]) -> None:
+    """NaN ou infini : erreur explicite plutôt qu'une conclusion inventée (AD-8, AD-15)."""
+    for name, item in values.items():
+        if isinstance(item, float) and not math.isfinite(item):
+            raise ValueError(f"{name} n'est pas un nombre fini : {item!r}")
 
 
 __all__ = [

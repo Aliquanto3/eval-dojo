@@ -153,3 +153,42 @@ def test_uninterpretable_is_not_styled_as_error() -> None:
 def test_judge_id_is_escaped() -> None:
     source = NoiseSource("<b>x</b>", None, 0)
     assert "<b>x</b>" not in render(delta_with_noise(Fraction(1), None, None, [source]))
+
+
+def metric_source(noise_value: float) -> NoiseSource:
+    return NoiseSource("m", Noise(noise_value, 3, 10, 6, (), Fraction(0), 0, 0), 3)
+
+
+@pytest.mark.parametrize(
+    ("noise_value", "value", "expected"),
+    [
+        (0.01234, 0.0123, "1,24"),  # arrondi vers le haut : 1,23 resterait sous le bruit
+        (0.1 + 0.2, 0.29, "30,00"),  # la tolérance évite « 30,01 » pour 0,30000000000000004
+    ],
+)
+def test_below_noise_metric_minimal_gap_rounds_up(
+    noise_value: float, value: float, expected: str
+) -> None:
+    out = text(render(delta_with_noise(value, None, None, [metric_source(noise_value)])))
+    assert "Conclusion : non interprétable — écart inférieur au bruit." in out
+    assert f"Il faudrait un écart d'au moins {expected} points." in out
+    shown = float(expected.replace(",", ".")) / 100
+    assert delta_with_noise(shown, None, None, [metric_source(noise_value)]).status == (
+        "above_noise"
+    )
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_values_are_refused(bad: float) -> None:
+    with pytest.raises(ValueError, match="nombre fini"):
+        delta_with_noise(bad, None, None, [OPUS])
+    with pytest.raises(ValueError, match="borne basse"):
+        delta_with_noise(0.1, bad, 0.2, [OPUS])
+    with pytest.raises(ValueError, match="bruit de m"):
+        delta_with_noise(0.1, None, None, [metric_source(bad)])
+
+
+def test_format_points_never_negative_zero() -> None:
+    assert format_points(-0.0, signed=True) == "+0,00"
+    assert format_points(-0.00001, signed=True) == "+0,00"
+    assert format_points(-0.00001) == "0,00"
