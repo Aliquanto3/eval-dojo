@@ -125,3 +125,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:45 · 8.3 · second-avis · lancé · c28fda4
 - 2026-12-21 00:45 · 8.3 · décision · disposition des données : --data = racine du banc, dossiers sous campaigns/<c>/judgment-<juge>/ ; le lecteur du test pilote de 10.2 sera aligné dans la revue de 8.3 ; -replay-N rejeu seulement pour N ≥ 2 (AD-21) · c28fda4
 - 2026-12-21 00:48 · 8.3 · second-avis · 2 medium (exceptions hors IntegrityError non rattrapées, splitlines coupe sur U+2028), 5 low · c28fda4
+- 2026-12-21 00:50 · 8.3 · CI · verte (3 OS, run 50696524290) · c28fda4
+- 2026-12-21 00:50 · 8.3 · review · lancée (Opus, avec alignement du lecteur pilote de 10.2) · c28fda4
