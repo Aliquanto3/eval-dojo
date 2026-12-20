@@ -45,7 +45,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : lancer la vague V0 (8.1).
+- **Intention courante** : vague V0, 8.1 en développement.
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -79,3 +79,4 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · commit`.
 
 - 2026-12-21 00:00 · run · décision · plan du sprint 1 posé (10 stories, 8 vagues, 2 en parallèle) · —
+- 2026-12-21 00:03 · 8.1 · dev · lancé (dev-story Opus, worktree s8.1, branche story/8.1-socle) · 99f1b3d
