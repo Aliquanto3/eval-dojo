@@ -166,10 +166,45 @@ def test_instrument_key_mismatch_raises_without_computing() -> None:
         test_retest_noise(passes)
 
 
-def test_no_common_usable_item_raises() -> None:
-    passes = {rank: Pass(KEY, {f"only-{rank}": "true"}) for rank in range(4)}
-    with pytest.raises(ValueError, match="aucun item"):
-        test_retest_noise(passes)
+def test_no_common_usable_item_gives_none() -> None:
+    """AD-15 : sans les mêmes items dans tous les passages, le bruit n'est pas mesuré."""
+    disjoint = {rank: Pass(KEY, {f"only-{rank}": "true"}) for rank in range(4)}
+    assert test_retest_noise(disjoint) is None
+    all_invalid = {
+        rank: Pass(KEY, {"item": "invalid" if rank == 2 else "true"}) for rank in range(4)
+    }
+    assert test_retest_noise(all_invalid) is None
+
+
+def test_pilot_reader_keeps_a_judge_and_its_replay_under_one_key(tmp_path: Path) -> None:
+    """La clé lue suit AD-21 : ``config_hash`` et ``id`` du juge n'y entrent pas."""
+    judge = {
+        "endpoint": "anthropic",
+        "model": "claude-opus-5-5",
+        "settings": {"temperature": 0, "max_attempts": 3},
+        "weights_sha256": None,
+        "server_version": None,
+        "prompt_template_hash": "sha256:abc",
+    }
+    keys = []
+    for name in ("opus", "opus-replay"):
+        directory = tmp_path / f"judgment-{name}"
+        directory.mkdir()
+        blocking = {
+            "judge": {**judge, "id": name, "config_hash": f"sha256:{name}"},
+            "set": {"id": "pilot", "hash": "sha256:set"},
+        }
+        (directory / "manifest.json").write_text(json.dumps({"blocking": blocking}), "utf-8")
+        rows = [{"key": "u1", "verdict": True, "error": None}, {"key": "u2", "error": "boom"}]
+        (directory / "judgment.jsonl").write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\n", "utf-8"
+        )
+        read = _read_pass(directory)
+        assert read.verdicts == {"u1": "true", "u2": "invalid"}
+        keys.append(read.instrument_key)
+    assert keys[0] == keys[1]
+    assert keys[0][0] == "claude-opus-5-5"
+    assert keys[0][2] == "pilot@sha256:set"
 
 
 def test_noise_is_a_frozen_dataclass() -> None:
@@ -183,6 +218,14 @@ def test_noise_is_a_frozen_dataclass() -> None:
 
 BENCH_DATA = os.environ.get("QUALITY_BENCH_DATA")
 CAMPAIGN = "pilot-20261017"
+AD21_HASHED_JUDGE_FIELDS = (
+    "endpoint",
+    "model",
+    "settings",
+    "weights_sha256",
+    "server_version",
+    "prompt_template_hash",
+)
 
 
 def _judge_dir(judge: str) -> Path | None:
@@ -196,17 +239,24 @@ def _judge_dir(judge: str) -> Path | None:
 def _read_pass(directory: Path) -> Pass:
     """Lit un dossier ``judgment-<juge>/`` du banc (``manifest.json``, ``judgment.jsonl``)."""
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    judge = dict(manifest["blocking"]["judge"])
-    judge.pop("id", None)
-    instrument = json.dumps(
-        [manifest["blocking"]["set"], judge], sort_keys=True, separators=(",", ":")
+    judge, item_set = manifest["blocking"]["judge"], manifest["blocking"]["set"]
+    # Clé d'instrument d'AD-21 : (model_id, instrument_prompt_hash, rubric_version). Le hash
+    # porte sur ces seuls six champs de ``blocking.judge`` : ``config_hash``, qui contient
+    # l'identifiant du juge, séparerait un juge de ses rejeux. Le JSON canonique suffit à
+    # l'égalité des clés, sans dépendre de ``domain.hashing``.
+    hashed = {field: judge.get(field) for field in AD21_HASHED_JUDGE_FIELDS}
+    instrument = (
+        judge.get("model"),
+        json.dumps(hashed, sort_keys=True, ensure_ascii=False, separators=(",", ":")),
+        f"{item_set['id']}@{item_set['hash']}",
     )
     verdicts: dict[str, str] = {}
     for line in (directory / "judgment.jsonl").read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         row = json.loads(line)
-        verdicts[row["key"]] = "invalid" if row.get("error") else str(row["verdict"]).lower()
+        invalid = row.get("error") is not None
+        verdicts[row["key"]] = "invalid" if invalid else str(row["verdict"]).lower()
     return Pass(instrument, verdicts)
 
 

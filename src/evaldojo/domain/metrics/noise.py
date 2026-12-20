@@ -45,7 +45,10 @@ def test_retest_noise(
     passes: Mapping[int, Pass],
     metric: Callable[[Mapping[str, Hashable]], float] | None = None,
 ) -> Noise | None:
-    """Bruit sur l'original (rang 0) et ses rejeux (rang ≥ 1), ou ``None`` sous 3 rejeux."""
+    """Bruit sur l'original (rang 0) et ses rejeux (rang ≥ 1).
+
+    ``None`` sous 3 rejeux ou sans item commun exploitable à tous les passages (AD-15).
+    """
     replays = [index for index in passes if index >= 1]
     if len(replays) < MIN_REPLAYS:
         return None
@@ -68,7 +71,8 @@ def test_retest_noise(
             excluded.add(item)
     items = sorted(common - excluded)
     if not items:
-        raise ValueError("aucun item commun exploitable entre les passages")
+        # AD-15 : sans item commun exploitable, le bruit n'est pas mesuré (« non interprétable »).
+        return None
 
     columns = {index: [passes[index].verdicts[item] for item in items] for index in ordered}
     pairs = list(combinations(ordered, 2))
