@@ -80,3 +80,4 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 
 - 2026-12-21 00:00 · run · décision · plan du sprint 1 posé (10 stories, 8 vagues, 2 en parallèle) · —
 - 2026-12-21 00:03 · 8.1 · dev · lancé (dev-story Opus, worktree s8.1, branche story/8.1-socle) · 99f1b3d
+- 2026-12-21 00:06 · run · décision · Anaël autorise le run de nuit sur tout le périmètre (8.1 à 10.4) ; arrêt seulement sur décision ou ressource humaine · —
