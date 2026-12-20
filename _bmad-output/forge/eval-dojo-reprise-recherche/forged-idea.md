@@ -1,6 +1,6 @@
 # EvalDojo — idée forgée, reprise du 2026-12-20
 
-**Statut.** Ce fichier remplace `../eval-dojo/forged-idea.md` (2026-10-20). Les décisions d'Anaël du 2026-12-20 sont acquises. Les autres décisions sont celles de cette reprise. Les points marqués **« à Anaël »** attendent son arbitrage (fin du fichier). Sources : recherche `planning-artifacts/research/technical-etat-de-l-art-evaluation-llm-juges-2026-10-20/research.md` (R1 à R8 et mise à jour du 2026-12-20) et `slm-quality-bench`, `docs/spec/juge-et-calibration.md` et `docs/mesures/` (calibration du pilote, 2026-10-25 à 2026-12-16).
+**Statut.** Ce fichier remplace `../eval-dojo/forged-idea.md` (2026-10-20). Les décisions d'Anaël du 2026-12-20 sont acquises. Les autres décisions sont celles de cette reprise. Les points marqués **« à Anaël »** ont été arbitrés par lui le 2026-12-20 (fin du fichier). Sources : recherche `planning-artifacts/research/technical-etat-de-l-art-evaluation-llm-juges-2026-10-20/research.md` (R1 à R8 et mise à jour du 2026-12-20) et `slm-quality-bench`, `docs/spec/juge-et-calibration.md` et `docs/mesures/` (calibration du pilote, 2026-10-25 à 2026-12-16).
 
 ## Problème réel (inchangé)
 Anaël ne sait ni défendre ni relire les choix d'évaluation de ses projets : décisions et code rédigés par Claude, option recommandée prise dans ~95 % des cas. Positionnement du 2026-10-20 : niveau ~2/4, bonne option reconnue 79 %, réponse produite seul 29 %. Point aveugle transversal : ne jamais valider l'instrument de mesure. EvalDojo forme au **jugement**. Le code est délégué aux agents ; le contenu et les décisions d'évaluation passent par Anaël.
@@ -119,11 +119,11 @@ Quatre rôles, qui n'ont ni les mêmes risques ni les mêmes contraintes. Un mê
 - L'évaluation d'agents dans les premiers modules : elle disperserait l'effort avant le module 1.
 - AI-300 comme objectif.
 
-## À Anaël (arbitrages)
-1. **Annotateurs** : trouver deux personnes francophones pour étiqueter 60 critères à l'aveugle (environ 1 h chacune).
-2. **Demande au banc** : porter dans `slm-quality-bench` les ajouts du point 1 (étiquettes fausses stratifiées, sous-ensemble multi-annotateurs, rejeux, TPR/TNR et intervalle du biais).
-3. **Certification** : confirmer qu'il n'y a pas d'objectif de certification dans EvalDojo.
-4. **Point d'étape** : remplacer le 31/10 caduc par une nouvelle date, où l'on vérifie les critères du module 1 et l'on décide de la suite. Proposition : 2027-02-28.
+## Arbitrages d'Anaël (validés le 2026-12-20)
+1. **Annotateurs** : Anaël cherche deux personnes francophones pour étiqueter 60 critères à l'aveugle (environ 1 h chacune). Action d'Anaël, en cours.
+2. **Demande au banc** : les ajouts du point 1 sont portés dans `slm-quality-bench` avant sa prochaine campagne (étiquettes fausses stratifiées, sous-ensemble multi-annotateurs, rejeux, TPR/TNR et intervalle du biais).
+3. **Certification** : pas d'objectif de certification dans EvalDojo.
+4. **Point d'étape : 2027-02-28.** On y vérifie les critères du module 1 et on y décide de la suite. Ce n'est pas une deadline, mais il garde l'effet d'échéance.
 
 ## À vérifier
 - L'échelle des notes individuelles de HelpSteer3 (parquet) ; la licence des annotations de SummEval.
