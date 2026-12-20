@@ -169,6 +169,29 @@ def test_refused_folder_writes_no_line_and_others_continue(
     assert "judgment-mauvais : refusé, 0 acceptée(s), 1 refusée(s)" in out
 
 
+def test_unencodable_string_is_refused_before_the_database(
+    migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Un substitut isolé (``\\ud800``) ferait échouer SQLite hors de tout lot."""
+    root = tmp_path / "bench"
+    write_folder(
+        root,
+        "aaa-rationale",
+        [
+            line_v2(KEYS[0], judge_id="aaa-rationale"),
+            json.dumps(line_v2(KEYS[1], judge_id="aaa-rationale", rationale="\ud800")),
+        ],
+        manifest("aaa-rationale"),
+    )
+    write_judge(root, "zzz-bon")
+
+    assert _import(root) == 0
+    assert _rows(
+        migrated, "SELECT judge_id, count(*) FROM verdict GROUP BY judge_id ORDER BY judge_id"
+    ) == [("aaa-rationale", 1), ("zzz-bon", 3)]
+    assert "chaîne non encodable en UTF-8" in capsys.readouterr().out
+
+
 def test_second_run_is_refused_by_the_database_without_duplicates(
     migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

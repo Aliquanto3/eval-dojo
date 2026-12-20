@@ -315,6 +315,16 @@ def folder_sha256(files: Mapping[str, bytes | None]) -> str:
     return digest.hexdigest()
 
 
+def _unencodable(raw: Any) -> bool:
+    """Vrai si une chaîne de ``raw`` ne s'encode pas en UTF-8 (substitut isolé écrit
+    ``\\ud800`` dans le JSON) : SQLite la refuserait à l'écriture, hors du lot."""
+    try:
+        canonical_json(raw).encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
 def _read(path: Path) -> bytes | None:
     return path.read_bytes() if path.is_file() else None
 
@@ -434,10 +444,16 @@ class _FolderReader:
         if content is None:
             return [], f"{JUDGMENT_FILE} absent"
         try:
-            text = content.decode("utf-8")
+            text = content.decode("utf-8-sig")
         except UnicodeDecodeError:
             return [], f"{JUDGMENT_FILE} n'est pas en UTF-8"
-        numbered = [(n, line) for n, line in enumerate(text.splitlines(), start=1) if line.strip()]
+        # Fin de ligne JSONL : « \n » (et « \r\n ») seulement. ``str.splitlines`` couperait
+        # aussi sur U+2028, U+0085 ou \x1c, que ``json.dumps(ensure_ascii=False)`` n'échappe pas.
+        numbered = [
+            (n, line.removesuffix("\r"))
+            for n, line in enumerate(text.split("\n"), start=1)
+            if line.strip()
+        ]
         if not numbered:
             return [], f"{JUDGMENT_FILE} ne contient aucune ligne"
         return numbered, None
@@ -446,11 +462,13 @@ class _FolderReader:
         if content is None:
             return None, f"{MANIFEST_FILE} absent"
         try:
-            raw = json.loads(content.decode("utf-8"))
+            raw = json.loads(content.decode("utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             return None, f"{MANIFEST_FILE} illisible : {error}"
         if not isinstance(raw, dict):
             return None, f"{MANIFEST_FILE} n'est pas un objet JSON"
+        if _unencodable(raw):
+            return None, f"{MANIFEST_FILE} : chaîne non encodable en UTF-8 (substitut isolé)"
         schema = raw.get("schema")
         model = MANIFEST_MODELS.get(schema) if isinstance(schema, str) else None
         if model is None:
@@ -489,6 +507,9 @@ class _FolderReader:
                 continue
             if not isinstance(raw, dict):
                 refusals.append((number, "pas un objet JSON"))
+                continue
+            if _unencodable(raw):
+                refusals.append((number, "chaîne non encodable en UTF-8 (substitut isolé)"))
                 continue
             objects.append((number, raw))
         return objects, refusals

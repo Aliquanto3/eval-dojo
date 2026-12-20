@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import tomllib
 from fractions import Fraction
@@ -10,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from evaldojo.adapters.ingest.bench import BenchDirectory
 from evaldojo.domain.metrics import InstrumentKeyMismatchError, Noise, Pass, test_retest_noise
+from tests.bench_fixture import BENCH_COMMIT, CAMPAIGN, KEYS, line_v1, manifest, write_folder
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = ("model", "hash", "rubric")
@@ -178,33 +179,22 @@ def test_no_common_usable_item_gives_none() -> None:
 
 def test_pilot_reader_keeps_a_judge_and_its_replay_under_one_key(tmp_path: Path) -> None:
     """La clé lue suit AD-21 : ``config_hash`` et ``id`` du juge n'y entrent pas."""
-    judge = {
-        "endpoint": "anthropic",
-        "model": "claude-opus-5-5",
-        "settings": {"temperature": 0, "max_attempts": 3},
-        "weights_sha256": None,
-        "server_version": None,
-        "prompt_template_hash": "sha256:abc",
-    }
-    keys = []
-    for name in ("opus", "opus-replay"):
-        directory = tmp_path / f"judgment-{name}"
-        directory.mkdir()
-        blocking = {
-            "judge": {**judge, "id": name, "config_hash": f"sha256:{name}"},
-            "set": {"id": "pilot", "hash": "sha256:set"},
-        }
-        (directory / "manifest.json").write_text(json.dumps({"blocking": blocking}), "utf-8")
-        rows = [{"key": "u1", "verdict": True, "error": None}, {"key": "u2", "error": "boom"}]
-        (directory / "judgment.jsonl").write_text(
-            "\n".join(json.dumps(row) for row in rows) + "\n", "utf-8"
-        )
-        read = _read_pass(directory)
-        assert read.verdicts == {"u1": "true", "u2": "invalid"}
-        keys.append(read.instrument_key)
-    assert keys[0] == keys[1]
-    assert keys[0][0] == "claude-opus-5-5"
-    assert keys[0][2] == "pilot@sha256:set"
+    write_folder(tmp_path, "opus", [line_v1(KEYS[0]), line_v1(KEYS[1], verdict=None, error="x")])
+    replay = manifest("opus-replay")
+    replay["blocking"]["judge"]["config_hash"] = "d" * 64
+    write_folder(
+        tmp_path,
+        "opus-replay",
+        [line_v1(KEYS[0], "opus-replay"), line_v1(KEYS[1], "opus-replay", verdict=None, error="x")],
+        replay,
+    )
+    passes = _passes(tmp_path, "opus")
+    assert sorted(passes) == [0, 1]
+    assert passes[0].verdicts == {KEYS[0]: "true", KEYS[1]: "invalid"}
+    assert passes[0].verdicts == passes[1].verdicts
+    assert passes[0].instrument_key == passes[1].instrument_key
+    assert passes[0].instrument_key[0] == "claude-opus-5-5"
+    assert passes[0].instrument_key[2] == f"pilot-set@{'5' * 64}"
 
 
 def test_noise_is_a_frozen_dataclass() -> None:
@@ -217,56 +207,30 @@ def test_noise_is_a_frozen_dataclass() -> None:
 # --- Pilote réel (données du banc non versionnées) -------------------------------------------
 
 BENCH_DATA = os.environ.get("QUALITY_BENCH_DATA")
-CAMPAIGN = "pilot-20261017"
-AD21_HASHED_JUDGE_FIELDS = (
-    "endpoint",
-    "model",
-    "settings",
-    "weights_sha256",
-    "server_version",
-    "prompt_template_hash",
-)
 
 
-def _judge_dir(judge: str) -> Path | None:
-    assert BENCH_DATA is not None
-    for base in (Path(BENCH_DATA), Path(BENCH_DATA) / CAMPAIGN):
-        if (base / f"judgment-{judge}").is_dir():
-            return base / f"judgment-{judge}"
-    return None
-
-
-def _read_pass(directory: Path) -> Pass:
-    """Lit un dossier ``judgment-<juge>/`` du banc (``manifest.json``, ``judgment.jsonl``)."""
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    judge, item_set = manifest["blocking"]["judge"], manifest["blocking"]["set"]
-    # Clé d'instrument d'AD-21 : (model_id, instrument_prompt_hash, rubric_version). Le hash
-    # porte sur ces seuls six champs de ``blocking.judge`` : ``config_hash``, qui contient
-    # l'identifiant du juge, séparerait un juge de ses rejeux. Le JSON canonique suffit à
-    # l'égalité des clés, sans dépendre de ``domain.hashing``.
-    hashed = {field: judge.get(field) for field in AD21_HASHED_JUDGE_FIELDS}
-    instrument = (
-        judge.get("model"),
-        json.dumps(hashed, sort_keys=True, ensure_ascii=False, separators=(",", ":")),
-        f"{item_set['id']}@{item_set['hash']}",
-    )
-    verdicts: dict[str, str] = {}
-    for line in (directory / "judgment.jsonl").read_text(encoding="utf-8").splitlines():
-        if not line.strip():
+def _passes(data: Path, judge: str, campaign: str = CAMPAIGN) -> dict[int, Pass]:
+    """Passages d'un juge et de ses rejeux, lus par le lecteur de l'import (story 8.3) sous
+    ``<data>/campaigns/<campagne>/judgment-<juge>[-replay[-N]]/``. Clé d'instrument d'AD-21 :
+    ``(model_id, instrument_prompt_hash, rubric_version)`` ; le rang vient du nom du dossier."""
+    source = BenchDirectory(data, campaign, BENCH_COMMIT)
+    passes: dict[int, Pass] = {}
+    for ref in source.judgment_folders():
+        if (ref.replay_of or ref.judge_id) != judge:
             continue
-        row = json.loads(line)
-        invalid = row.get("error") is not None
-        verdicts[row["key"]] = "invalid" if invalid else str(row["verdict"]).lower()
-    return Pass(instrument, verdicts)
+        read = source.read_judgment_folder(ref, import_batch_id="noise")
+        assert read.failure is None, f"{ref.name} : {read.failure}"
+        assert read.refusals == (), f"{ref.name} : {read.refusals}"
+        (instrument,) = {
+            (v.model_id, v.instrument_prompt_hash, v.rubric_version) for v in read.verdicts
+        }
+        passes[ref.replay_index] = Pass(instrument, {v.item_key: v.value for v in read.verdicts})
+    return passes
 
 
 def _pilot_passes(judge: str) -> dict[int, Pass]:
-    passes: dict[int, Pass] = {}
-    for rank, suffix in enumerate(("", "-replay", "-replay-2", "-replay-3")):
-        directory = _judge_dir(f"{judge}{suffix}")
-        if directory is not None:
-            passes[rank] = _read_pass(directory)
-    return passes
+    assert BENCH_DATA is not None
+    return _passes(Path(BENCH_DATA), judge)
 
 
 @pytest.mark.skipif(

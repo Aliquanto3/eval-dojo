@@ -312,6 +312,50 @@ def test_crlf_lines_are_read(tmp_path: Path) -> None:
     assert len(read.verdicts) == 3
 
 
+def test_unicode_line_separators_inside_a_string_do_not_split_the_line(tmp_path: Path) -> None:
+    """``json.dumps(ensure_ascii=False)`` laisse U+2028, U+0085 et \\x1c bruts dans la ligne."""
+    user = "avant\u2028après\u0085fin\x1c."
+    write_folder(tmp_path, "opus-rationale", [line_v2(prompt={"system": "s", "user": user})])
+    assert "\u2028" in (
+        tmp_path / "campaigns" / CAMPAIGN / "judgment-opus-rationale" / "judgment.jsonl"
+    ).read_text(encoding="utf-8")
+    read = _read(tmp_path, "opus-rationale")
+    assert read.refusals == ()
+    assert read.lines == 1
+    assert read.verdicts[0].prompt_text is not None
+    assert json.loads(read.verdicts[0].prompt_text)["user"] == user
+
+
+def test_lone_surrogate_refuses_the_line_or_the_folder(tmp_path: Path) -> None:
+    """Un ``\\ud800`` échappé se lit en JSON mais ne s'écrit pas en UTF-8 (ni dans SQLite)."""
+    write_folder(
+        tmp_path,
+        "opus-rationale",
+        [line_v2(KEYS[0]), json.dumps(line_v2(KEYS[1], rationale="\ud800"))],
+    )
+    read = _read(tmp_path, "opus-rationale")
+    assert [v.item_key for v in read.verdicts] == [KEYS[0]]
+    assert read.refusals == ("ligne 2 : chaîne non encodable en UTF-8 (substitut isolé)",)
+
+    folder = write_judge(tmp_path, "opus")
+    document = manifest("opus")
+    document["blocking"]["machine"] = "\ud800"
+    (folder / "manifest.json").write_text(json.dumps(document), encoding="utf-8")
+    read = _read(tmp_path, "opus")
+    assert read.failure == "manifest.json : chaîne non encodable en UTF-8 (substitut isolé)"
+
+
+def test_utf8_bom_is_accepted(tmp_path: Path) -> None:
+    folder = write_judge(tmp_path, "opus")
+    for name in ("manifest.json", "judgment.jsonl"):
+        path = folder / name
+        path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    read = _read(tmp_path, "opus")
+    assert read.failure is None
+    assert read.refusals == ()
+    assert len(read.verdicts) == 3
+
+
 def test_separator_in_rubric_becomes_a_line_refusal(tmp_path: Path) -> None:
     document = manifest()
     document["blocking"]["set"]["id"] = "set|bis"
