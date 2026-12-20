@@ -1,0 +1,58 @@
+[project]
+name = "evaldojo"
+version = "0.1.0"
+description = "Application pédagogique pour se former à l'évaluation d'IA générative."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.168.3",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.1.10",
+    "uvicorn==0.58.0",
+]
+
+[project.scripts]
+evaldojo = "evaldojo.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx==0.29.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["_bmad", "_bmad-output", ".claude"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "TID"]
+
+# AD-1 : domain, ports et app n'importent ni framework, ni ORM, ni adaptateur.
+# Les couches autorisées sont relâchées ci-dessous ; le test d'arbre d'imports affine la règle.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"evaldojo.adapters".msg = "AD-1 : seuls web et cli instancient des adaptateurs."
+"evaldojo.web".msg = "AD-1 : le web est une entrée, pas une dépendance."
+"fastapi".msg = "AD-1 : FastAPI reste dans evaldojo.web."
+"sqlalchemy".msg = "AD-1 : SQLAlchemy reste dans evaldojo.adapters."
+"alembic".msg = "AD-1 : Alembic reste dans evaldojo.adapters.db et migrations/."
+"uvicorn".msg = "AD-1 : Uvicorn reste dans evaldojo.cli."
+
+[tool.ruff.lint.per-file-ignores]
+"src/evaldojo/adapters/**" = ["TID251"]
+"src/evaldojo/web/**" = ["TID251"]
+"src/evaldojo/cli.py" = ["TID251"]
+"migrations/**" = ["TID251"]
+"tests/**" = ["TID251"]

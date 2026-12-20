@@ -1,2 +1,3 @@
 * text=auto
 _bmad-output/implementation-artifacts/run-autonome.md merge=union
+content/** text eol=lf
