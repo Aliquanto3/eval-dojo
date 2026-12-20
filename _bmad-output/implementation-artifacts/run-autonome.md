@@ -1,0 +1,81 @@
+# Run autonome — plan et état
+
+Fichier d'état de l'orchestrateur, à relire en premier après chaque `/clear`. Lu par `/agent-cost-kit:avancement-run`. Modèle : `agent-cost-kit/modeles/run-autonome.md`.
+
+## Périmètre
+
+| Périmètre | Epics | Note |
+|---|---|---|
+| Dans le run | Stories 8.1 à 8.6, 10.1 à 10.4 | Epic 8 (import) puis epic 10 sans son exercice, ordre conseillé par `epics.md` |
+| Hors run | Stories 10.5 | Dépend de l'epic 1 (chargeur de contenu scellé), story mixte ; les epics 1 à 7, 9 et 11 à 14 ne sont pas encore découpés |
+
+Au plus 2 stories en développement à la fois, chacune dans son worktree.
+Plafond global : 5 agents actifs à la fois sous Windows (développement, revue et rebase confondus).
+
+Sources : `_bmad-output/planning-artifacts/epics.md` (critères des stories), `_bmad-output/specs/spec-eval-dojo-lot-1/` (SPEC et compagnons), `_bmad-output/planning-artifacts/architecture/architecture-EvalDojo-2026-12-20/ARCHITECTURE-SPINE.md` (AD-1 à AD-23, stack épinglée). Pas de fiche de story à part : la story d'`epics.md` sert de fiche ; la revue va dans le corps de la PR.
+
+## Règles
+
+- Types : `dev` (dev-story → second-avis → reviewer → intégration), `mixte` (code par l'agent, puis « attente humaine »), `humaine` (jamais confiée à un agent). ★ = story pivot, dev-story sur Opus.
+- Deux stories du même écran ou du même fichier partagé (`cli.py`, `app/ingest`, `domain/metrics`, gabarits) ne vont jamais dans la même vague. 8.4 et 8.5 partagent `cli.py` : l'une ajoute ses options après la fusion de l'autre (rebase par sous-agent Sonnet).
+- Fichiers d'état du run (ce fichier, `sprint-status.yaml`) : jamais dans une PR de story. L'orchestrateur les écrit dans un worktree sur la branche `chore/etat-run` et les commite là (PR à part). `.gitattributes` : `_bmad-output/implementation-artifacts/run-autonome.md merge=union`.
+- Suite complète : pas en local pendant un run parallèle, la CI de branche (Windows, Linux, macOS, posée par 8.1) la joue et sert de porte de fusion. Attente : `gh run watch <id> --interval 60`. Avant 8.1 il n'y a pas de CI : 8.1 se valide par ruff + pytest en local, puis par sa propre CI.
+- Données réelles du banc : non versionnées. Tests sur fixtures synthétiques dans `tests/` ; le test d'intégration sur le pilote (`$QUALITY_BENCH_DATA`, campagne `pilot-20261017`, commit `213ff2b`) est sauté sans la variable. Le jouer en local une fois par story d'import (8.3, 8.4, 10.1, 10.2) si la variable est posée, résultat au journal.
+- Prompt de dev-story, story qui touche chemins, sous-processus ou flottants (8.1, 8.3, 10.2) : rappeler la liste de portabilité POSIX de l'agent.
+- Revue : ne lancer une passe du reviewer qu'avec l'état de la CI de la branche dans le prompt (`gh run list --branch <branche> --limit 1`). CI rouge : corriger d'abord. Toute CI rouge va au journal : `- AAAA-MM-JJ HH:MM · <story> · CI · rouge (<test>, <OS>) · <sha>`.
+- Questions de protocole, de méthode ou de publication : dans `decisions-a-confirmer.md`, à côté de ce fichier, validées par Anaël avant la fusion de la story concernée. L'orchestrateur ne tranche que le technique.
+- Fusion : la file de PR se fusionne par `scripts/file_prs.py` du kit. Journaliser `fusion` seulement après avoir vérifié `MERGED`.
+- `git worktree prune` avant chaque lancement. Les worktrees ne sont supprimés qu'en fin de run (`scripts/menage_run.py` en simulation, puis `--appliquer`).
+- Heure du journal : toujours prise par `date` au moment d'écrire, jamais devinée. `uv run python` sous Windows.
+- Version : première release `v0.1.0` à la fin du sprint, après une CI verte de `main` sur le commit tagué et l'accord d'Anaël.
+
+## Sessions autorisées à modifier le périmètre
+
+- (aucune)
+
+## Contrats partagés en cours
+
+Noms, constantes, formats décidés tôt et envoyés par message aux agents en cours.
+
+- Arborescence et noms : ceux du socle (`src/evaldojo/{domain,ports,app,adapters,web}`, `cli.py`, `migrations/`) ; colonnes de `verdict` = AD-21 exactement (8.2).
+- Fonctions de dépôt nommées par les stories, à ne pas renommer : `latest_complete_commit` (8.5), `verdicts_for_metrics` et `replay_passes` (10.1).
+- `domain.hashing.sha256_canonical` (8.3) ; `domain.metrics.test_retest_noise` et `Noise` (10.2) ; `domain.metrics.Delta` et `web/templates/delta.html` (10.3) ; `domain.metrics.wilson` (10.4).
+- Avertissement d'import des rejeux jusqu'à 10.1 : texte exact « rejeu : pris en charge par CAP-10 ».
+
+## Brief
+
+- **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
+- **Intention courante** : lancer la vague V0 (8.1).
+- **Plan des vagues restantes** : V0 à V7 ci-dessous.
+- **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
+- **Pièges rencontrés** : —
+
+## Sprint 1 — v0.1.0 (Epics 8 et 10)
+
+| Vague | Stories en parallèle | Après | Fichiers ou écrans touchés |
+|---|---|---|---|
+| V0 | 8.1 ★ | — | `pyproject.toml`, `uv.lock`, `src/evaldojo/` (squelette), `cli.py`, `migrations/`, `.github/workflows/`, `web/` (`/health`) |
+| V1 | 8.2 ★ | 8.2 ← 8.1 | `migrations/versions/`, `adapters/` (modèles, dépôt), tests d'architecture |
+| V2 | 8.3 ★ | 8.3 ← 8.2 | `adapters/ingest`, `app/ingest`, `domain/hashing`, `cli.py` (`import bench`) |
+| V3 | 8.4 · 8.5 | 8.4 ← 8.3 ; 8.5 ← 8.3 | 8.4 analyseurs `qb.label`, `qb.calibration_report` ; 8.5 `import_batch`, `--replace`, `--retry`, `latest_complete_commit` ; `cli.py` partagé (rebase) |
+| V4 | 8.6 | 8.6 ← 8.4, 8.5 | analyseur `ed.annotation/1` (CSV, XLSX), `cli.py` (`import annotations`) |
+| V5 | 10.1 · 10.2 | 10.1 ← 8.6 ; 10.2 ← 8.1 | 10.1 `adapters/ingest` (rejeux), dépôt ; 10.2 `domain/metrics` (`test_retest_noise`), `packs/` |
+| V6 | 10.3 | 10.3 ← 10.2 | `domain/metrics` (`Delta`), `web/templates/delta.html`, `absent.html` |
+| V7 | 10.4 | 10.4 ← 10.1, 10.3 | page de stabilité (`web/`), `domain/metrics.wilson` |
+
+- 8.1 : Mettre en place le projet et son exploitation locale
+- 8.2 : Créer le schéma des données de mesure
+- 8.3 : Importer les jugements d'une campagne du banc
+- 8.4 : Importer les étiquettes et le rapport de calibration du banc
+- 8.5 : Réimporter sans doublon, remplacer et reprendre un lot
+- 8.6 : Importer les annotations d'un tableur
+- 10.1 : Importer les rejeux du banc au rang N
+- 10.2 : Calculer le bruit de test-retest d'un juge
+- 10.3 : Afficher un écart à côté de son bruit
+- 10.4 : Consulter la stabilité des juges d'une campagne
+
+## Journal
+
+Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · commit`.
+
+- 2026-12-21 00:00 · run · décision · plan du sprint 1 posé (10 stories, 8 vagues, 2 en parallèle) · —
