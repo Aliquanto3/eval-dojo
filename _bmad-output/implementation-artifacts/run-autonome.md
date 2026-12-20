@@ -45,7 +45,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : vague V1, 8.2 en développement.
+- **Intention courante** : V1, 8.2 et 10.2 (avancée) en développement.
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -89,3 +89,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:17 · 8.1 · review · prête, 0 Important, 3 low corrigés (CI verte run 50693502540) · 92e2a76
 - 2026-12-21 00:17 · 8.1 · fusion · PR #14 MERGED · 89e0dc2
 - 2026-12-21 00:17 · 8.2 · dev · lancé (dev-story Opus, worktree s8.2, branche story/8.2-schema) · 89e0dc2
+- 2026-12-21 00:18 · run · décision · 10.2 avancée de V5 à V1 (dépend seulement de 8.1, fichiers disjoints de 8.2 : domain/metrics, packs/) · —
+- 2026-12-21 00:18 · 10.2 · dev · lancé (dev-story Sonnet, worktree s10.2, branche story/10.2-bruit) · 89e0dc2
