@@ -53,6 +53,16 @@ class SqlMeasureReader:
             _BATCH.c.status == "committed",
         )
 
+    def committed_annotation_batches(
+        self, dataset_id: str, relative_path: str
+    ) -> list[ImportBatch]:
+        return self._batches(
+            _BATCH.c.kind == "annotation",
+            _BATCH.c.dataset_id == dataset_id,
+            _BATCH.c.relative_path == relative_path,
+            _BATCH.c.status == "committed",
+        )
+
     def latest_complete_commit(self, campaign_id: str) -> CompleteCommit | None:
         """Dernier ``bench_commit`` où la campagne est complète, et sa date d'import."""
         return latest_complete(self._batches(_BATCH.c.campaign_id == campaign_id))

@@ -1,6 +1,7 @@
 """Réimport d'un fichier du banc : ignorer, refuser, remplacer, reprendre (AD-9, FR8.5).
 
-Valable pour tout lot désigné par ``(campaign_id, bench_commit, relative_path)`` :
+Valable pour tout lot désigné par ``(campaign_id, bench_commit, relative_path)`` ou, pour un
+tableur d'annotations, par ``(dataset_id, relative_path)`` (``decide_annotations``) :
 
 - un lot ``committed`` de même ``sha256`` existe : le fichier est ignoré, rien n'est écrit ;
 - un lot ``committed`` d'un autre ``sha256`` existe : le fichier est refusé, rien n'est
@@ -31,8 +32,12 @@ MODIFIED_DATA = "données modifiées sous le même bench_commit"
 Action = Literal["import", "ignore", "refuse"]
 
 
-def modified_data_reason(previous: ImportBatch) -> str:
-    return f"{MODIFIED_DATA} (lot {previous.id}) : relancez avec --replace pour le remplacer"
+ANNOTATIONS_ALREADY_IMPORTED = "déjà importé pour ce dataset, même sha256"
+ANNOTATIONS_MODIFIED_DATA = "fichier modifié sous le même dataset et le même nom"
+
+
+def modified_data_reason(previous: ImportBatch, label: str = MODIFIED_DATA) -> str:
+    return f"{label} (lot {previous.id}) : relancez avec --replace pour le remplacer"
 
 
 def replaced_warning(previous: ImportBatch) -> str:
@@ -75,13 +80,45 @@ def decide(
     replace: bool = False,
 ) -> Decision:
     batches = reader.committed_batches(campaign_id, bench_commit, relative_path)
+    return decide_among(batches, file_sha256=file_sha256, replace=replace)
+
+
+def decide_annotations(
+    reader: MeasureReader,
+    *,
+    dataset_id: str,
+    relative_path: str,
+    file_sha256: str,
+    replace: bool = False,
+) -> Decision:
+    """Même règle pour un tableur d'annotations, désigné par ``(dataset_id, relative_path)``
+    (ni campagne ni ``bench_commit``, story 8.6)."""
+    batches = reader.committed_annotation_batches(dataset_id, relative_path)
+    return decide_among(
+        batches,
+        file_sha256=file_sha256,
+        replace=replace,
+        already=ANNOTATIONS_ALREADY_IMPORTED,
+        modified=ANNOTATIONS_MODIFIED_DATA,
+    )
+
+
+def decide_among(
+    batches: list[ImportBatch],
+    *,
+    file_sha256: str,
+    replace: bool,
+    already: str = ALREADY_IMPORTED,
+    modified: str = MODIFIED_DATA,
+) -> Decision:
+    """Décision sur les lots ``committed`` (du plus ancien au plus récent) du même fichier."""
     if not batches:
         return Decision(action="import")
     *older, previous = batches
     if previous.file_sha256 == file_sha256:
-        return Decision(action="ignore", reason=ALREADY_IMPORTED)
+        return Decision(action="ignore", reason=already)
     if not replace:
-        return Decision(action="refuse", reason=modified_data_reason(previous))
+        return Decision(action="refuse", reason=modified_data_reason(previous, modified))
     return Decision(action="import", replaces=previous, replaces_older=tuple(older))
 
 

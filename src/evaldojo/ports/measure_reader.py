@@ -30,6 +30,13 @@ class MeasureReader(Protocol):
         (plusieurs pour ``labels.jsonl`` relu après l'arrivée d'items, story 8.4)."""
         ...
 
+    def committed_annotation_batches(
+        self, dataset_id: str, relative_path: str
+    ) -> list[ImportBatch]:
+        """Les lots ``committed`` de ``kind = annotation`` de ce fichier pour ce ``dataset``,
+        du plus ancien au plus récent (story 8.6)."""
+        ...
+
     def latest_complete_commit(self, campaign_id: str) -> CompleteCommit | None:
         """Le dernier commit importé où la campagne est complète, avec sa date d'import ;
         ``None`` si aucun ne l'est."""
