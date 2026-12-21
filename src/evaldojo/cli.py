@@ -20,9 +20,11 @@ from evaldojo.adapters.db.engine import create_db_engine
 from evaldojo.adapters.db.measure_reader import SqlMeasureReader
 from evaldojo.adapters.db.measure_store import SqlMeasureSession
 from evaldojo.adapters.db.migrations import MigrationsNotFoundError, upgrade_to_head
+from evaldojo.adapters.ingest.annotations import AnnotationSpreadsheet
 from evaldojo.adapters.ingest.bench import BenchDirectory
 from evaldojo.adapters.ingest.calibration import CalibrationFiles
 from evaldojo.adapters.ingest.git_repo import GitAncestry
+from evaldojo.app.ingest.annotations import AnnotationFileReport, import_annotations
 from evaldojo.app.ingest.bench import FolderReport, import_bench_judgments, retry_judgment_batch
 from evaldojo.app.ingest.calibration import (
     CalibrationFileReport,
@@ -127,6 +129,43 @@ def _print_calibration_report(report: CalibrationFileReport) -> None:
         _print(f"  avertissement : {warning}")
 
 
+def cmd_import_annotations(args: argparse.Namespace, settings: Settings) -> int:
+    if not args.file.is_file():
+        _error(f"Fichier d'annotations introuvable : {args.file}")
+        return 1
+    try:
+        ensure_database_ready(settings)
+    except DatabaseNotReadyError as error:
+        _error(str(error))
+        return 1
+    engine = create_db_engine(settings.database_path)
+    try:
+        report = import_annotations(
+            AnnotationSpreadsheet(args.file, args.dataset),
+            SqlMeasureSession(engine),
+            SqlMeasureReader(engine),
+            dataset_id=args.dataset,
+            replace=args.replace,
+        )
+    finally:
+        engine.dispose()
+    _print_annotation_report(report, args.dataset)
+    return 1 if report.status in _FAILING else 0
+
+
+def _print_annotation_report(report: AnnotationFileReport, dataset_id: str) -> None:
+    line = f"Dataset {dataset_id}, {report.file} : {_STATUS_LABELS[report.status]}"
+    if report.message is not None:
+        line += f" ({report.message})"
+    if report.status in {"committed", "failed"}:
+        line += f", {report.accepted} acceptée(s), {report.refused} refusée(s)"
+    _print(line)
+    for reason in report.reasons:
+        _print(f"  refus : {reason}")
+    for warning in report.warnings:
+        _print(f"  avertissement : {warning}")
+
+
 def cmd_import_bench(args: argparse.Namespace, settings: Settings) -> int:
     try:
         ensure_database_ready(settings)
@@ -215,7 +254,7 @@ def cmd_import_retry(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def _add_import_commands(subparsers: argparse._SubParsersAction) -> None:
-    """Sous-commandes d'import : ``bench`` (8.3), ``annotations`` à venir (8.6)."""
+    """Sous-commandes d'import : ``bench`` (8.3 à 8.5), ``annotations`` (8.6)."""
     bench = subparsers.add_parser(
         "bench", help="importe les jugements d'une campagne du banc (rôle A)"
     )
@@ -241,6 +280,25 @@ def _add_import_commands(subparsers: argparse._SubParsersAction) -> None:
         help="remplace un lot importé dont les données ont changé sous le même --bench-commit",
     )
     bench.set_defaults(handler=cmd_import_bench)
+
+    annotations = subparsers.add_parser(
+        "annotations", help="importe les annotations d'un tableur (CSV UTF-8 ou XLSX)"
+    )
+    annotations.add_argument(
+        "--dataset", required=True, help="identifiant du dataset annoté (jamais déduit)"
+    )
+    annotations.add_argument(
+        "--file",
+        required=True,
+        type=Path,
+        help="tableur .csv ou .xlsx aux colonnes d'ed.annotation/1",
+    )
+    annotations.add_argument(
+        "--replace",
+        action="store_true",
+        help="remplace un tableur importé dont le contenu a changé sous le même nom",
+    )
+    annotations.set_defaults(handler=cmd_import_annotations)
 
 
 def build_parser() -> argparse.ArgumentParser:

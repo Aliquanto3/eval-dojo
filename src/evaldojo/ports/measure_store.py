@@ -70,6 +70,24 @@ class MeasureWriter(Protocol):
         """Parmi ``dedup_keys``, celles d'une étiquette déjà stockée (lecture)."""
         ...
 
+    def dataset_kind(self, dataset_id: str) -> str | None:
+        """Le ``kind`` du ``dataset``, ou ``None`` s'il n'existe pas (lecture)."""
+        ...
+
+    def existing_annotation_keys(
+        self, dedup_keys: Collection[str], *, excluding_batches: Collection[str] = ()
+    ) -> frozenset[str]:
+        """Parmi ``dedup_keys``, celles d'une annotation déjà stockée, hors celles des lots
+        ``excluding_batches`` (lecture)."""
+        ...
+
+    def label_values(
+        self, dataset_id: str, item_keys: Collection[str]
+    ) -> dict[tuple[str, str], frozenset[str]]:
+        """Valeurs de ``label`` (banc) par ``(item_key, author)`` pour ces items (lecture) ;
+        plusieurs valeurs si l'auteur a étiqueté l'item sous plusieurs ``bench_commit``."""
+        ...
+
     def label_summary(
         self, dataset_id: str, bench_commit: str, *, excluding_batches: Collection[str] = ()
     ) -> LabelSummary:

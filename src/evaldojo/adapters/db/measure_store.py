@@ -131,6 +131,42 @@ class SqlMeasureWriter:
             found.update(self._connection.execute(query).scalars())
         return frozenset(found)
 
+    def dataset_kind(self, dataset_id: str) -> str | None:
+        query = select(schema.dataset.c.kind).where(schema.dataset.c.id == dataset_id)
+        return self._connection.execute(query).scalar_one_or_none()
+
+    def existing_annotation_keys(
+        self, dedup_keys: Collection[str], *, excluding_batches: Collection[str] = ()
+    ) -> frozenset[str]:
+        annotation = schema.annotation
+        found: set[str] = set()
+        wanted = sorted(set(dedup_keys))
+        for start in range(0, len(wanted), _KEY_CHUNK):
+            chunk = wanted[start : start + _KEY_CHUNK]
+            query = select(annotation.c.dedup_key).where(annotation.c.dedup_key.in_(chunk))
+            if excluding_batches:
+                query = query.where(
+                    annotation.c.import_batch_id.is_(None)
+                    | annotation.c.import_batch_id.not_in(sorted(excluding_batches))
+                )
+            found.update(self._connection.execute(query).scalars())
+        return frozenset(found)
+
+    def label_values(
+        self, dataset_id: str, item_keys: Collection[str]
+    ) -> dict[tuple[str, str], frozenset[str]]:
+        label = schema.label
+        values: dict[tuple[str, str], set[str]] = {}
+        wanted = sorted(set(item_keys))
+        for start in range(0, len(wanted), _KEY_CHUNK):
+            chunk = wanted[start : start + _KEY_CHUNK]
+            query = select(label.c.item_key, label.c.author, label.c.value).where(
+                label.c.dataset_id == dataset_id, label.c.item_key.in_(chunk)
+            )
+            for item_key, author, value in self._connection.execute(query):
+                values.setdefault((item_key, author), set()).add(value)
+        return {pair: frozenset(found) for pair, found in values.items()}
+
     def label_summary(
         self, dataset_id: str, bench_commit: str, *, excluding_batches: Collection[str] = ()
     ) -> LabelSummary:
