@@ -21,9 +21,16 @@ from evaldojo.adapters.db.measure_reader import SqlMeasureReader
 from evaldojo.adapters.db.measure_store import SqlMeasureSession
 from evaldojo.adapters.db.migrations import MigrationsNotFoundError, upgrade_to_head
 from evaldojo.adapters.ingest.bench import BenchDirectory
+from evaldojo.adapters.ingest.calibration import CalibrationFiles
 from evaldojo.adapters.ingest.git_repo import GitAncestry
 from evaldojo.app.ingest.bench import FolderReport, import_bench_judgments, retry_judgment_batch
+from evaldojo.app.ingest.calibration import (
+    CalibrationFileReport,
+    import_bench_calibration,
+    retry_calibration_batch,
+)
 from evaldojo.app.ingest.reimport import RetryError, batch_to_retry
+from evaldojo.domain.import_batches import is_calibration_report_path, is_labels_path
 from evaldojo.ports.bench_source import BenchDataError
 from evaldojo.settings import Settings
 from evaldojo.web.app import DatabaseNotReadyError, create_app, ensure_database_ready
@@ -103,6 +110,23 @@ def _print_folder_report(report: FolderReport) -> None:
         _print(f"  avertissement : {warning}")
 
 
+def _print_calibration_report(report: CalibrationFileReport) -> None:
+    line = f"{report.file} : {_STATUS_LABELS[report.status]}"
+    if report.message is not None:
+        line += f" ({report.message})"
+    if report.status in {"committed", "failed"} or report.already_imported or report.refused:
+        line += f", {report.accepted} acceptée(s), {report.refused} refusée(s)"
+        if report.already_imported:
+            line += f", {report.already_imported} déjà importée(s)"
+        if report.other_campaign or report.to_label:
+            line += f", {report.other_campaign} d'une autre campagne, {report.to_label} à étiqueter"
+    _print(line)
+    for reason in report.reasons:
+        _print(f"  refus : {reason}")
+    for warning in report.warnings:
+        _print(f"  avertissement : {warning}")
+
+
 def cmd_import_bench(args: argparse.Namespace, settings: Settings) -> int:
     try:
         ensure_database_ready(settings)
@@ -130,12 +154,23 @@ def cmd_import_bench(args: argparse.Namespace, settings: Settings) -> int:
             ancestry=ancestry,
             replace=args.replace,
         )
+        calibration = import_bench_calibration(
+            CalibrationFiles(args.data, args.campaign, args.bench_commit),
+            SqlMeasureSession(engine),
+            SqlMeasureReader(engine),
+            campaign_id=args.campaign,
+            bench_commit=args.bench_commit,
+            replace=args.replace,
+        )
     finally:
         engine.dispose()
     _print(f"Campagne {args.campaign} au commit {args.bench_commit} :")
     for report in reports:
         _print_folder_report(report)
-    return 1 if any(report.status in _FAILING for report in reports) else 0
+    for file_report in calibration:
+        _print_calibration_report(file_report)
+    failing = any(report.status in _FAILING for report in (*reports, *calibration))
+    return 1 if failing else 0
 
 
 def cmd_import_retry(args: argparse.Namespace, settings: Settings) -> int:
@@ -156,15 +191,25 @@ def cmd_import_retry(args: argparse.Namespace, settings: Settings) -> int:
         batch = batch_to_retry(reader, args.retry)
         assert batch.campaign_id is not None and batch.bench_commit is not None
         source = BenchDirectory(args.retry_data, batch.campaign_id, batch.bench_commit)
-        report = retry_judgment_batch(
-            source, SqlMeasureSession(engine), reader, args.retry, ancestry=ancestry
-        )
+        if is_labels_path(batch.relative_path) or is_calibration_report_path(batch.relative_path):
+            files = CalibrationFiles(args.retry_data, batch.campaign_id, batch.bench_commit)
+            file_report = retry_calibration_batch(
+                files, SqlMeasureSession(engine), reader, args.retry
+            )
+            report = None
+        else:
+            report = retry_judgment_batch(
+                source, SqlMeasureSession(engine), reader, args.retry, ancestry=ancestry
+            )
     except (RetryError, BenchDataError) as error:
         _error(str(error))
         return 1
     finally:
         engine.dispose()
     _print(f"Reprise du lot {args.retry} ({batch.relative_path}) :")
+    if report is None:
+        _print_calibration_report(file_report)
+        return 1 if file_report.status in _FAILING else 0
     _print_folder_report(report)
     return 1 if report.status in _FAILING else 0
 

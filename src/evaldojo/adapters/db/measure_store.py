@@ -2,20 +2,20 @@
 
 Seul ``app.ingest`` en appelle les méthodes (test d'architecture). Le dépôt n'ouvre ni ne
 valide de transaction : il écrit dans la connexion reçue, que l'appelant valide ou annule ;
-``SqlMeasureSession.transaction`` en ouvre une par lot. ``dataset`` et ``item`` sont des
-lignes d'identité : une ligne déjà présente est gardée telle quelle (plusieurs juges d'une
-campagne jugent les mêmes items, AD-19).
+``SqlMeasureSession.transaction`` en ouvre une par lot. ``dataset``, ``item`` et ``annotator``
+sont des lignes d'identité : une ligne déjà présente est gardée telle quelle (plusieurs juges
+d'une campagne jugent les mêmes items, AD-19).
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import fields
 from typing import Any
 
-from sqlalchemy import Connection, Engine, Table, delete, insert, update
+from sqlalchemy import Connection, Engine, Table, delete, func, insert, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 
@@ -31,7 +31,9 @@ from evaldojo.domain.measure import (
     Label,
     Verdict,
 )
-from evaldojo.ports.measure_store import MeasureConflictError
+from evaldojo.ports.measure_store import LabelSummary, MeasureConflictError
+
+_KEY_CHUNK = 500  # bien sous la limite de variables liées de SQLite
 
 
 def _row(record: Any) -> dict[str, Any]:
@@ -72,7 +74,7 @@ class SqlMeasureWriter:
         self._insert_missing(schema.item, items)
 
     def add_annotators(self, annotators: Iterable[Annotator]) -> None:
-        self._insert(schema.annotator, annotators)
+        self._insert_missing(schema.annotator, annotators)
 
     def add_import_batch(self, batch: ImportBatch) -> None:
         row = _row(batch)
@@ -108,6 +110,44 @@ class SqlMeasureWriter:
         removed = execute(delete(schema.import_batch).where(schema.import_batch.c.id == batch_id))
         if removed.rowcount != 1:
             raise MeasureConflictError(f"lot à remplacer introuvable : {batch_id}")
+
+    def existing_item_keys(self, dataset_id: str, keys: Collection[str]) -> frozenset[str]:
+        found: set[str] = set()
+        wanted = sorted(set(keys))
+        for start in range(0, len(wanted), _KEY_CHUNK):
+            chunk = wanted[start : start + _KEY_CHUNK]
+            query = select(schema.item.c.item_key).where(
+                schema.item.c.dataset_id == dataset_id, schema.item.c.item_key.in_(chunk)
+            )
+            found.update(self._connection.execute(query).scalars())
+        return frozenset(found)
+
+    def existing_label_keys(self, dedup_keys: Collection[str]) -> frozenset[str]:
+        found: set[str] = set()
+        wanted = sorted(set(dedup_keys))
+        for start in range(0, len(wanted), _KEY_CHUNK):
+            chunk = wanted[start : start + _KEY_CHUNK]
+            query = select(schema.label.c.dedup_key).where(schema.label.c.dedup_key.in_(chunk))
+            found.update(self._connection.execute(query).scalars())
+        return frozenset(found)
+
+    def label_summary(self, dataset_id: str, *, excluding_batch: str | None = None) -> LabelSummary:
+        label = schema.label
+        where = [label.c.dataset_id == dataset_id]
+        if excluding_batch is not None:
+            where.append(label.c.import_batch_id != excluding_batch)
+        grouped = self._connection.execute(
+            select(label.c.value, func.count()).where(*where).group_by(label.c.value)
+        ).all()
+        counts = {value: count for value, count in grouped}
+        authors = self._connection.execute(
+            select(label.c.author).where(*where).distinct()
+        ).scalars()
+        return LabelSummary(
+            positives=counts.get("true", 0),
+            negatives=counts.get("false", 0),
+            authors=frozenset(authors),
+        )
 
 
 class SqlMeasureSession:

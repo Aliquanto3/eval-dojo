@@ -7,8 +7,9 @@ en tient une par fichier importé (AD-9), ouverte par ``MeasureSession.transacti
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from typing import Protocol
 
 from evaldojo.domain.measure import (
@@ -24,12 +25,23 @@ from evaldojo.domain.measure import (
 )
 
 
+@dataclass(frozen=True)
+class LabelSummary:
+    """Étiquettes d'un ``dataset`` : vraies, fausses (``undecidable`` exclu), auteurs."""
+
+    positives: int = 0
+    negatives: int = 0
+    authors: frozenset[str] = frozenset()
+
+
 class MeasureWriter(Protocol):
     def add_datasets(self, datasets: Iterable[Dataset]) -> None: ...
 
     def add_items(self, items: Iterable[Item]) -> None: ...
 
-    def add_annotators(self, annotators: Iterable[Annotator]) -> None: ...
+    def add_annotators(self, annotators: Iterable[Annotator]) -> None:
+        """Ligne d'identité : un pseudonyme déjà présent est gardé tel quel."""
+        ...
 
     def add_import_batch(self, batch: ImportBatch) -> None: ...
 
@@ -48,6 +60,19 @@ class MeasureWriter(Protocol):
         dans la transaction qui écrit son successeur, déjà ajouté ; les items nés du lot
         sont rattachés à ``successor_id``. Lève ``MeasureConflictError`` si le lot n'existe
         plus."""
+        ...
+
+    def existing_item_keys(self, dataset_id: str, keys: Collection[str]) -> frozenset[str]:
+        """Parmi ``keys``, celles qui sont un item de ``dataset_id`` (lecture, sans écriture)."""
+        ...
+
+    def existing_label_keys(self, dedup_keys: Collection[str]) -> frozenset[str]:
+        """Parmi ``dedup_keys``, celles d'une étiquette déjà stockée (lecture)."""
+        ...
+
+    def label_summary(self, dataset_id: str, *, excluding_batch: str | None = None) -> LabelSummary:
+        """Étiquettes déjà stockées de ``dataset_id``, hors celles du lot ``excluding_batch``
+        (lecture, sans écriture)."""
         ...
 
 
