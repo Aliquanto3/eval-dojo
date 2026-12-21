@@ -146,3 +146,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:14 · 8.5 · fusion · PR #19 MERGED (2e essai après une erreur GraphQL passagère) · 252d73f
 - 2026-12-21 01:14 · 8.5 · décision · date d'import d'un commit = premier lot committed (stable face à --replace, AD-7) · 252d73f
 - 2026-12-21 01:14 · 8.4 · rebase · lancé (même agent Sonnet : rebase sur 252d73f, intégration decide/batch_transaction, étiquettes relues sans doublon, --retry étendu) · 3646423
+- 2026-12-21 01:18 · 8.4 · rebase · fini (306 tests ; pilote : relance → étiquettes « 100 déjà importées », rapport ignoré, latest_complete_commit = 213ff2b ; PR #20) · fad1a3a
+- 2026-12-21 01:18 · 8.4 · second-avis · lancé · fad1a3a
