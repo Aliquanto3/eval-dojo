@@ -40,13 +40,18 @@ class SqlMeasureReader:
     def committed_batch(
         self, campaign_id: str, bench_commit: str, relative_path: str
     ) -> ImportBatch | None:
-        found = self._batches(
+        found = self.committed_batches(campaign_id, bench_commit, relative_path)
+        return found[-1] if found else None
+
+    def committed_batches(
+        self, campaign_id: str, bench_commit: str, relative_path: str
+    ) -> list[ImportBatch]:
+        return self._batches(
             _BATCH.c.campaign_id == campaign_id,
             _BATCH.c.bench_commit == bench_commit,
             _BATCH.c.relative_path == relative_path,
             _BATCH.c.status == "committed",
         )
-        return found[-1] if found else None
 
     def latest_complete_commit(self, campaign_id: str) -> CompleteCommit | None:
         """Dernier ``bench_commit`` où la campagne est complète, et sa date d'import."""

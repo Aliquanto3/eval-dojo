@@ -20,7 +20,14 @@ class MeasureReader(Protocol):
     def committed_batch(
         self, campaign_id: str, bench_commit: str, relative_path: str
     ) -> ImportBatch | None:
-        """Le lot ``committed`` de ce fichier sous ce commit, ou ``None``."""
+        """Le dernier lot ``committed`` de ce fichier sous ce commit, ou ``None``."""
+        ...
+
+    def committed_batches(
+        self, campaign_id: str, bench_commit: str, relative_path: str
+    ) -> list[ImportBatch]:
+        """Les lots ``committed`` de ce fichier sous ce commit, du plus ancien au plus récent
+        (plusieurs pour ``labels.jsonl`` relu après l'arrivée d'items, story 8.4)."""
         ...
 
     def latest_complete_commit(self, campaign_id: str) -> CompleteCommit | None:

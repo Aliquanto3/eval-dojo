@@ -6,7 +6,8 @@ Valable pour tout lot désigné par ``(campaign_id, bench_commit, relative_path)
 - un lot ``committed`` d'un autre ``sha256`` existe : le fichier est refusé, rien n'est
   écrit (pas de lot ``failed`` : le contenu n'est pas en cause) ; avec ``--replace``, les
   lignes de l'ancien lot et l'ancien lot sont supprimés dans la transaction qui écrit le
-  nouveau, qui garde la trace du remplacement dans ses avertissements ;
+  nouveau, qui garde la trace du remplacement dans ses avertissements ; si le chemin a
+  plusieurs lots ``committed`` (relectures incrémentales des étiquettes), tous le sont ;
 - sinon le fichier est importé.
 
 ``--retry`` d'un lot ``failed`` crée un nouveau lot pour le même chemin et garde le lot
@@ -47,14 +48,21 @@ def retry_warning(batch_id: str) -> str:
 
 @dataclass(frozen=True, kw_only=True)
 class Decision:
-    """Ce que l'import fait d'un fichier ; ``replaces`` : le lot que ``--replace`` supprime."""
+    """Ce que l'import fait d'un fichier ; ``replaces`` : le dernier lot que ``--replace``
+    supprime, ``replaces_older`` : les lots ``committed`` plus anciens du même chemin, supprimés
+    avec lui (relectures incrémentales des étiquettes, story 8.4)."""
 
     action: Action
     reason: str = ""
     replaces: ImportBatch | None = None
+    replaces_older: tuple[ImportBatch, ...] = ()
+
+    def replaced(self) -> tuple[ImportBatch, ...]:
+        """Tous les lots supprimés par ``--replace``, du plus ancien au plus récent."""
+        return () if self.replaces is None else (*self.replaces_older, self.replaces)
 
     def warnings(self) -> tuple[str, ...]:
-        return () if self.replaces is None else (replaced_warning(self.replaces),)
+        return tuple(replaced_warning(batch) for batch in self.replaced())
 
 
 def decide(
@@ -66,26 +74,27 @@ def decide(
     file_sha256: str,
     replace: bool = False,
 ) -> Decision:
-    previous = reader.committed_batch(campaign_id, bench_commit, relative_path)
-    if previous is None:
+    batches = reader.committed_batches(campaign_id, bench_commit, relative_path)
+    if not batches:
         return Decision(action="import")
+    *older, previous = batches
     if previous.file_sha256 == file_sha256:
         return Decision(action="ignore", reason=ALREADY_IMPORTED)
     if not replace:
         return Decision(action="refuse", reason=modified_data_reason(previous))
-    return Decision(action="import", replaces=previous)
+    return Decision(action="import", replaces=previous, replaces_older=tuple(older))
 
 
 @contextmanager
 def batch_transaction(
     session: MeasureSession, batch: ImportBatch, decision: Decision
 ) -> Iterator[MeasureWriter]:
-    """Transaction d'un lot : écrit ``batch``, supprime l'ancien lot remplacé s'il y en a
-    un, puis rend la main pour les lignes. Toute erreur annule tout : l'ancien lot reste."""
+    """Transaction d'un lot : écrit ``batch``, supprime les anciens lots remplacés s'il y en
+    a, puis rend la main pour les lignes. Toute erreur annule tout : les anciens lots restent."""
     with session.transaction() as writer:
         writer.add_import_batch(batch)
-        if decision.replaces is not None:
-            writer.delete_batch(decision.replaces.id, successor_id=batch.id)
+        for replaced in decision.replaced():
+            writer.delete_batch(replaced.id, successor_id=batch.id)
         yield writer
 
 
