@@ -61,7 +61,7 @@ development_status:
   8-2-créer-le-schéma-des-données-de-mesure: done
   8-3-importer-les-jugements-d-une-campagne-du-banc: done
   8-4-importer-les-étiquettes-et-le-rapport-de-calibration-du-banc: in-progress
-  8-5-réimporter-sans-doublon-remplacer-et-reprendre-un-lot: in-progress
+  8-5-réimporter-sans-doublon-remplacer-et-reprendre-un-lot: done
   8-6-importer-les-annotations-d-un-tableur: backlog
   epic-8-retrospective: optional
 

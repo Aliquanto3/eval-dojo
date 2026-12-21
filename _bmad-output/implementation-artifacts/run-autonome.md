@@ -142,3 +142,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:05 · 8.4 · dev · fini (270 tests ; pilote : 100 étiquettes acceptées, rapport importé, écarts au protocole 12 négatives sur 30 et 1 annotateur sur 3) · 3646423
 - 2026-12-21 01:07 · 8.5 · second-avis · 3 medium (--retry sans --bench-repo, date d'import qui bascule sous --replace, lots 8.4 absents), 4 low · fd35299
 - 2026-12-21 01:07 · 8.5 · review · lancée (Opus) · fd35299
+- 2026-12-21 01:14 · 8.5 · review · approuvée, 2 Important corrigés (date d'import stable sous --replace, --retry --bench-repo) ; essai réel pilote conforme ; CI verte run 50699136792 · dea0a13
+- 2026-12-21 01:14 · 8.5 · fusion · PR #19 MERGED (2e essai après une erreur GraphQL passagère) · 252d73f
+- 2026-12-21 01:14 · 8.5 · décision · date d'import d'un commit = premier lot committed (stable face à --replace, AD-7) · 252d73f
+- 2026-12-21 01:14 · 8.4 · rebase · lancé (même agent Sonnet : rebase sur 252d73f, intégration decide/batch_transaction, étiquettes relues sans doublon, --retry étendu) · 3646423
