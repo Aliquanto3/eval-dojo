@@ -47,7 +47,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : V4, 8.6 en développement ; ensuite 10.1 puis 10.4.
+- **Intention courante** : V5, 10.1 en développement ; ensuite 10.4.
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -163,3 +163,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:39 · 8.6 · second-avis · 4 medium (en-têtes et label tolérants, pseudonyme rogné, incohérence sur deux commits), 3 low · 9669c40
 - 2026-12-21 01:39 · 8.6 · décision · lettre du critère : en-têtes, label et pseudonymes exacts (question 11 laissée à Anaël) · 9669c40
 - 2026-12-21 01:39 · 8.6 · review · lancée (Opus) · 9669c40
+- 2026-12-21 01:47 · 8.6 · review · acceptable, 4 Important corrigés (lettre du critère, incohérence sur deux commits) ; CI verte run 50702806418 · 94b2ef4
+- 2026-12-21 01:47 · 8.6 · fusion · PR #21 MERGED · 2c312e2
+- 2026-12-21 01:47 · 10.1 · dev · lancé (dev-story Opus, worktree s10.1) · 2c312e2

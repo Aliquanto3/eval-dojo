@@ -56,20 +56,20 @@ development_status:
   epic-7: backlog
   epic-7-retrospective: optional
 
-  epic-8: in-progress
+  epic-8: done
   8-1-mettre-en-place-le-projet-et-son-exploitation-locale: done
   8-2-créer-le-schéma-des-données-de-mesure: done
   8-3-importer-les-jugements-d-une-campagne-du-banc: done
   8-4-importer-les-étiquettes-et-le-rapport-de-calibration-du-banc: done
   8-5-réimporter-sans-doublon-remplacer-et-reprendre-un-lot: done
-  8-6-importer-les-annotations-d-un-tableur: in-progress
+  8-6-importer-les-annotations-d-un-tableur: done
   epic-8-retrospective: optional
 
   epic-9: backlog
   epic-9-retrospective: optional
 
   epic-10: in-progress
-  10-1-importer-les-rejeux-du-banc-au-rang-n: backlog
+  10-1-importer-les-rejeux-du-banc-au-rang-n: in-progress
   10-2-calculer-le-bruit-de-test-retest-d-un-juge: done
   10-3-afficher-un-écart-à-côté-de-son-bruit: done
   10-4-consulter-la-stabilité-des-juges-d-une-campagne: backlog
