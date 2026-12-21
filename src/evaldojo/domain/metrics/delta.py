@@ -19,11 +19,16 @@ NOISE_UNMEASURED = "noise_unmeasured"
 
 @dataclass(frozen=True)
 class NoiseSource:
-    """Bruit d'un juge concerné par un écart, avec son nombre de rejeux (≥ 3 requis)."""
+    """Bruit d'un juge concerné par un écart, avec son nombre de rejeux (≥ 3 requis).
+
+    ``reason`` : pourquoi le bruit manque quand ce n'est pas faute de rejeux (clés
+    d'instrument mêlées, aucun item commun exploitable) ; ``None`` sinon.
+    """
 
     judge_id: str
     noise: Noise | None
     n_replays: int
+    reason: str | None = None
 
 
 @dataclass(frozen=True)

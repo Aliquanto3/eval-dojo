@@ -9,12 +9,10 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from evaldojo import __version__
-from evaldojo.adapters.db.migrations import schema_status
+from evaldojo.adapters.db.migrations import MIGRATE_HINT, schema_status
 from evaldojo.adapters.json_logging import close_logging, configure_logging
 from evaldojo.settings import Settings
 from evaldojo.web.stability import create_stability_router
-
-MIGRATE_HINT = "La base n'est pas à jour : lancez « evaldojo migrate »."
 
 
 class DatabaseNotReadyError(RuntimeError):

@@ -21,6 +21,9 @@ from evaldojo.adapters.db.engine import create_db_engine, sqlite_url
 MIGRATIONS_DIR = Path(__file__).parents[4] / "migrations"
 
 
+MIGRATE_HINT = "La base n'est pas à jour : lancez « evaldojo migrate »."
+
+
 class MigrationsNotFoundError(RuntimeError):
     """Le dossier ``migrations/`` est introuvable (paquet installé hors du dépôt)."""
 

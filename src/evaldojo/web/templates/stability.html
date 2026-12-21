@@ -3,7 +3,9 @@
 <head><meta charset="utf-8"><title>Stabilité des juges — {{ campaign_id }}</title></head>
 <body>
 <h1>Stabilité des juges : {{ campaign_id }}</h1>
-{% if complete is none %}
+{% if error %}
+<p class="notice">{{ error }}</p>
+{% elif complete is none %}
 <p class="notice">Aucune mesure complète pour la campagne « {{ campaign_id }} » : importez-la
 (<code>evaldojo import bench</code>) avec ses étiquettes et son rapport de calibration.</p>
 {% else %}

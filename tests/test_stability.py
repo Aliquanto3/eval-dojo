@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import socket
 import tomllib
 from collections.abc import Iterator
@@ -14,10 +15,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 import evaldojo.cli as cli
+from evaldojo.adapters.db.engine import create_db_engine
+from evaldojo.adapters.db.measure_reader import SqlMeasureReader
 from evaldojo.adapters.json_logging import close_logging
-from evaldojo.domain.metrics import disagreement, wilson
+from evaldojo.domain.metrics import InstrumentKeyMismatchError, Pass, disagreement, wilson
 from evaldojo.settings import Settings
 from evaldojo.web.app import create_app
+from evaldojo.web.stability import compare_judges, judge_stability
 from tests.bench_fixture import CAMPAIGN, KEYS, line_v1, write_folder
 from tests.calibration_fixture import label_line, report, run_import, write_labels, write_report
 
@@ -210,6 +214,102 @@ def test_works_without_provider_keys_and_network(
     assert imported.get(url, params={"a": "opus", "b": "opus-rationale"}).status_code == 200
 
 
+# --- raisons du bruit absent, commit lu, base absente (revue) ------------------------------
+
+
+def _drop(root: Path, judge_id: str) -> None:
+    shutil.rmtree(root / "campaigns" / CAMPAIGN / f"judgment-{judge_id}")
+
+
+class _Reader:
+    """Double du port, pour les clés mêlées que l'import du banc ne laisse pas passer."""
+
+    def __init__(self, passes: dict[int, Pass] | None) -> None:
+        self.passes = passes
+
+    def replay_passes(self, *args: Any, **kwargs: Any) -> dict[int, Pass]:
+        if self.passes is None:
+            raise InstrumentKeyMismatchError("rang 1 : plusieurs clés")
+        return self.passes
+
+
+@pytest.mark.parametrize(
+    "passes",
+    [
+        None,  # le lecteur lève (un même rang porte plusieurs clés) : plus de 500
+        {n: Pass("k" if n != 2 else "autre", {KEYS[0]: "true"}) for n in range(4)},
+    ],
+)
+def test_mixed_instrument_keys_are_named_not_counted(passes: dict[int, Pass] | None) -> None:
+    judge = judge_stability(_Reader(passes), CAMPAIGN, "213ff2b", "opus")  # type: ignore[arg-type]
+    assert judge.noise is None
+    assert judge.label == "non mesuré (clés d'instrument différentes entre passages)"
+
+
+def test_no_common_item_across_three_replays_gives_the_real_reason(
+    client: TestClient, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _bench(tmp_path)
+    for n, judge_id in enumerate(("opus-replay", "opus-replay-2", "opus-replay-3")):
+        _drop(root, judge_id)
+        write_folder(root, judge_id, [line_v1(KEYS[n], judge_id)])
+    assert run_import(root) == 0
+    capsys.readouterr()
+    page = text(client.get(f"/campaigns/{CAMPAIGN}/stability").text)
+    assert (
+        "opus non mesuré (3 rejeux, mais aucun item exploitable commun à tous les passages)" in page
+    )
+
+
+def test_every_read_uses_the_commit_named_by_the_page(
+    client: TestClient, migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_import(_bench(tmp_path)) == 0
+    second = tmp_path / "second"
+    _write_pass(second, "opus")
+    _write_pass(second, "opus-rationale", frozenset({0, 1, 2}))
+    _complete(second)
+    assert run_import(second, commit="bbbbbbb") == 0
+    capsys.readouterr()
+    engine = create_db_engine(migrated)
+    try:
+        reader = SqlMeasureReader(engine)
+        assert reader.latest_complete_commit(CAMPAIGN).bench_commit == "bbbbbbb"  # type: ignore[union-attr]
+        # Sous 213ff2b, explicitement : un seul désaccord et le bruit d'opus de ce commit,
+        # alors que le dernier commit complet en a trois et aucun rejeu.
+        a, b = (judge_stability(reader, CAMPAIGN, "213ff2b", j) for j in ("opus", "opus-rationale"))
+        assert a.n_replays == 3
+        comparison = compare_judges(reader, CAMPAIGN, "213ff2b", a, b)
+        assert comparison is not None
+        assert (comparison.differing, comparison.compared) == (1, 3)
+    finally:
+        engine.dispose()
+    page = text(
+        client.get(
+            f"/campaigns/{CAMPAIGN}/stability", params={"a": "opus", "b": "opus-rationale"}
+        ).text
+    )
+    assert "Mesure lue : bbbbbbb" in page
+    assert "3 verdicts sur 3" in page
+
+
+def test_missing_database_is_the_migrate_message_and_creates_nothing(
+    data_dir: Path, settings: Settings
+) -> None:
+    response = TestClient(create_app(settings)).get(f"/campaigns/{CAMPAIGN}/stability")
+    assert response.status_code == 503
+    assert "lancez « evaldojo migrate »" in response.text
+    assert not settings.database_path.exists()
+
+
+def test_unmigrated_database_is_the_migrate_message(data_dir: Path, settings: Settings) -> None:
+    settings.database_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.database_path.touch()
+    response = TestClient(create_app(settings)).get(f"/campaigns/{CAMPAIGN}/stability")
+    assert response.status_code == 503
+    assert "lancez « evaldojo migrate »" in response.text
+
+
 # --- pilote réel ----------------------------------------------------------------------------
 
 
@@ -242,5 +342,5 @@ def test_pilot_page_and_comparison(pilot_client: TestClient) -> None:
     compared = text(pilot_client.get(url, params={"a": "opus", "b": "opus-rationale"}).text)
     assert "7 verdicts sur 875 (0,80 point)" in compared
     assert "Conclusion : non interprétable — bruit non mesuré." in compared
-    assert "opus : bruit 12 verdicts sur 875 (1,37 points)" in compared
+    assert "opus : bruit 12 verdicts sur 875 (1,37 point)" in compared
     assert "opus-rationale : non mesuré" in compared

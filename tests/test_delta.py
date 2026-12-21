@@ -8,7 +8,7 @@ from fractions import Fraction
 import pytest
 
 from evaldojo.domain.metrics import Delta, Noise, NoiseSource, delta_with_noise
-from evaldojo.web.templating import create_template_env, format_points
+from evaldojo.web.templating import create_template_env, format_points, points_unit
 
 
 def make_noise(differing: int, n_items: int = 875) -> Noise:
@@ -99,7 +99,8 @@ def test_above_noise() -> None:
     out = text(render(delta))
     assert "Écart : +6,86 points" in out
     assert "Intervalle : +1,00 à +12,00 points" in out
-    assert "Bruit : 12 verdicts sur 875 (1,37 points)" in out
+    assert "Bruit : 12 verdicts sur 875 (1,37 point)" in out
+    assert "opus : bruit 12 verdicts sur 875 (1,37 point)" in out
     assert "Conclusion : au-dessus du bruit." in out
     assert "non interprétable" not in out
     assert "absent" not in out
@@ -132,8 +133,31 @@ def test_two_judges_one_unmeasured() -> None:
     delta = delta_with_noise(Fraction(8, 875), None, None, [OPUS, RATIONALE_MISSING])
     out = text(render(delta))
     assert "Conclusion : non interprétable — bruit non mesuré." in out
-    assert "opus : bruit 12 verdicts sur 875 (1,37 points)" in out
+    assert "Écart : +0,91 point" in out
+    assert "opus : bruit 12 verdicts sur 875 (1,37 point)" in out
     assert "opus-rationale : non mesuré (1 rejeu sur 3 requis)" in out
+
+
+@pytest.mark.parametrize(
+    ("value", "unit"),
+    [
+        (Fraction(12, 875), "point"),
+        (Fraction(-1, 100), "point"),
+        (0.019949, "point"),  # affiché 1,99
+        (0.019996, "points"),  # affiché 2,00 : l'unité suit le nombre affiché
+        (Fraction(2, 100), "points"),
+        (Fraction(-6, 100), "points"),
+    ],
+)
+def test_points_unit_is_singular_below_two_shown_points(value: Fraction | float, unit: str) -> None:
+    assert points_unit(value) == unit
+
+
+def test_unmeasured_noise_with_a_reason_names_it() -> None:
+    source = NoiseSource("j", None, 3, "aucun item exploitable")
+    out = text(render(delta_with_noise(Fraction(1, 10), None, None, [source])))
+    assert "j : non mesuré (aucun item exploitable)" in out
+    assert "requis" not in out
 
 
 def test_zero_replays_wording() -> None:
@@ -160,18 +184,19 @@ def metric_source(noise_value: float) -> NoiseSource:
 
 
 @pytest.mark.parametrize(
-    ("noise_value", "value", "expected"),
+    ("noise_value", "value", "expected", "unit"),
     [
-        (0.01234, 0.0123, "1,24"),  # arrondi vers le haut : 1,23 resterait sous le bruit
-        (0.1 + 0.2, 0.29, "30,00"),  # la tolérance évite « 30,01 » pour 0,30000000000000004
+        (0.01234, 0.0123, "1,24", "point"),  # arrondi vers le haut : 1,23 resterait sous le bruit
+        (0.1 + 0.2, 0.29, "30,00", "points"),  # la tolérance évite « 30,01 » pour 0,3000…04
+        (0.01991, 0.019, "2,00", "points"),  # 1,99 affiché arrondi vers le haut à 2,00
     ],
 )
 def test_below_noise_metric_minimal_gap_rounds_up(
-    noise_value: float, value: float, expected: str
+    noise_value: float, value: float, expected: str, unit: str
 ) -> None:
     out = text(render(delta_with_noise(value, None, None, [metric_source(noise_value)])))
     assert "Conclusion : non interprétable — écart inférieur au bruit." in out
-    assert f"Il faudrait un écart d'au moins {expected} points." in out
+    assert f"Il faudrait un écart d'au moins {expected} {unit}." in out
     shown = float(expected.replace(",", ".")) / 100
     assert delta_with_noise(shown, None, None, [metric_source(noise_value)]).status == (
         "above_noise"
