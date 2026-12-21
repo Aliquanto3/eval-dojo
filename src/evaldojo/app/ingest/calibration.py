@@ -138,10 +138,15 @@ class _LabelPlan:
 
 
 def _plan_labels(
-    writer: MeasureWriter, read: LabelsRead, campaign_id: str, replaced: ImportBatch | None
+    writer: MeasureWriter,
+    read: LabelsRead,
+    campaign_id: str,
+    bench_commit: str,
+    replaced: tuple[ImportBatch, ...],
 ) -> _LabelPlan:
-    """Étiquettes à écrire. Les lignes du lot remplacé vont être supprimées : elles ne
-    comptent ni comme déjà importées ni dans les totaux du protocole."""
+    """Étiquettes à écrire. Les lignes des lots remplacés (tous les lots ``committed`` du
+    chemin sous ce commit) vont être supprimées : elles ne comptent ni comme déjà importées ni
+    dans les totaux du protocole, qui ne portent que sur ce ``bench_commit``."""
     present = writer.existing_item_keys(campaign_id, [line.label.item_key for line in read.labels])
     kept = [line for line in read.labels if line.label.item_key in present]
     no_item = [
@@ -152,12 +157,12 @@ def _plan_labels(
     )
     known = (
         frozenset()
-        if replaced is not None
+        if replaced
         else writer.existing_label_keys([line.label.dedup_key for line in kept])
     )
     new = [line for line in kept if line.label.dedup_key not in known]
     before = writer.label_summary(
-        campaign_id, excluding_batch=None if replaced is None else replaced.id
+        campaign_id, bench_commit, excluding_batches=[batch.id for batch in replaced]
     )
     authors = before.authors | {line.label.author for line in new}
     protocol = protocol_warnings(
@@ -212,7 +217,7 @@ def import_labels(
         return _failed(session, refused=read.lines, reason=read.failure, **common)
     try:
         with session.transaction() as writer:
-            plan = _plan_labels(writer, read, campaign_id, decision.replaces)
+            plan = _plan_labels(writer, read, campaign_id, bench_commit, decision.replaced())
         if seen_before and not plan.new:
             return CalibrationFileReport(
                 file=file,

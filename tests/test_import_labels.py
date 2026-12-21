@@ -362,6 +362,47 @@ def test_modified_file_is_refused_then_replaced_with_replace(
     assert rows(migrated, "SELECT id FROM annotator ORDER BY id") == [("anael",), ("bruno",)]
 
 
+def test_replace_after_incremental_rereads_replaces_every_batch(
+    migrated: Path, bench: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Deux lots committed pour labels.jsonl (item arrivé entre deux relectures), puis un
+    fichier modifié avec --replace : les deux lots sont remplacés dans une transaction."""
+    v1 = [label_line(KEYS[0], True, "anael"), label_line(NO_ITEM_KEY, False, "anael")]
+    write_labels(bench, v1)
+    assert run_import(bench) == 0
+    write_judge(bench, "haiku", (*KEYS, NO_ITEM_KEY))
+    assert run_import(bench) == 0
+    old_ids = [row[0] for row in rows(migrated, BATCH.format("id") + " ORDER BY created_at")]
+    assert len(old_ids) == 2
+
+    write_labels(bench, [*v1[:1], label_line(NO_ITEM_KEY, True, "anael"), label_line(KEYS[1])])
+    capsys.readouterr()
+    assert run_import(bench, "--replace") == 0
+    out = capsys.readouterr().out
+    assert f"{LABELS_PATH} : importé, 3 acceptée(s), 0 refusée(s)" in out
+    assert rows(migrated, "SELECT item_key, value FROM label ORDER BY item_key") == sorted(
+        [(KEYS[0], "true"), (NO_ITEM_KEY, "true"), (KEYS[1], "true")]
+    )
+    ((status, warnings),) = rows(migrated, BATCH.format("status, warnings"))
+    assert status == "committed"
+    assert all(f"remplace le lot {old_id}" in warnings for old_id in old_ids)
+    assert "positives : 3 sur 30" in warnings
+
+
+def test_protocol_totals_count_only_the_imported_commit(
+    migrated: Path, bench: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Le même fichier importé sous deux commits : chaque commit compte ses étiquettes."""
+    write_labels(bench, [label_line(KEYS[0], True, "anael")])
+    assert run_import(bench) == 0
+    capsys.readouterr()
+    assert run_import(bench, commit="abcdef1") == 0
+    out = capsys.readouterr().out
+    assert "étiquettes positives : 1 sur 30 requises" in out
+    assert "étiquettes positives : 2 sur" not in out
+    assert rows(migrated, "SELECT count(*) FROM label") == [(2,)]
+
+
 def test_failed_label_batch_is_retried(
     migrated: Path, bench: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

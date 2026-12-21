@@ -131,11 +131,13 @@ class SqlMeasureWriter:
             found.update(self._connection.execute(query).scalars())
         return frozenset(found)
 
-    def label_summary(self, dataset_id: str, *, excluding_batch: str | None = None) -> LabelSummary:
+    def label_summary(
+        self, dataset_id: str, bench_commit: str, *, excluding_batches: Collection[str] = ()
+    ) -> LabelSummary:
         label = schema.label
-        where = [label.c.dataset_id == dataset_id]
-        if excluding_batch is not None:
-            where.append(label.c.import_batch_id != excluding_batch)
+        where = [label.c.dataset_id == dataset_id, label.c.bench_commit == bench_commit]
+        if excluding_batches:
+            where.append(label.c.import_batch_id.not_in(sorted(excluding_batches)))
         grouped = self._connection.execute(
             select(label.c.value, func.count()).where(*where).group_by(label.c.value)
         ).all()

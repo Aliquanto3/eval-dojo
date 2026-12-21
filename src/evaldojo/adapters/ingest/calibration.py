@@ -43,6 +43,8 @@ _HUMAN_VALUES: Mapping[bool | str, HumanValue] = {
 
 NonEmpty = Annotated[str, Field(min_length=1)]
 Count = Annotated[int, Field(ge=0)]
+# ``null`` : mesure indéfinie (ex. aucun négatif étiqueté → TNR et π de Scott nuls dans le rapport
+# du pilote) ; pas de borne [0, 1] : π de Scott et écart de biais peuvent être négatifs.
 Rate = Annotated[float, Field(allow_inf_nan=False)] | None
 
 

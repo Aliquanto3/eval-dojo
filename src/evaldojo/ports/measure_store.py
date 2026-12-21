@@ -70,8 +70,11 @@ class MeasureWriter(Protocol):
         """Parmi ``dedup_keys``, celles d'une étiquette déjà stockée (lecture)."""
         ...
 
-    def label_summary(self, dataset_id: str, *, excluding_batch: str | None = None) -> LabelSummary:
-        """Étiquettes déjà stockées de ``dataset_id``, hors celles du lot ``excluding_batch``
+    def label_summary(
+        self, dataset_id: str, bench_commit: str, *, excluding_batches: Collection[str] = ()
+    ) -> LabelSummary:
+        """Étiquettes déjà stockées de ``dataset_id`` sous ``bench_commit`` (une étiquette est
+        rattachée au commit importé), hors celles des lots ``excluding_batches``
         (lecture, sans écriture)."""
         ...
 
