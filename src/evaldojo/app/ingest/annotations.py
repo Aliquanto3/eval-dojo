@@ -14,7 +14,11 @@ dédoublonne par ``(item, auteur)`` sur ``label`` et ``annotation`` du même ``d
 aucun double compte n'est écrit en base, aucune valeur n'est perdue. L'import garantit l'autre
 moitié de la règle : une valeur différente de celle de ``label`` pour le même auteur et le même
 item est refusée pour incohérence, la même valeur est acceptée et signalée dans les avertissements
-du lot. Le pseudonyme est comparé tel quel à ``label.author``.
+du lot. Le pseudonyme est comparé tel quel à ``label.author``. Si l'auteur a étiqueté l'item
+sous plusieurs ``bench_commit`` avec des valeurs différentes, la référence est l'étiquette du
+``bench_commit`` importé en dernier (date d'import d'un commit : son plus ancien lot
+``committed``, comme AD-7) : c'est l'état actuel du banc ; l'annotation de même valeur est
+acceptée avec un avertissement qui nomme ce commit, une autre valeur est refusée.
 
 Réimport (AD-9) : ``decide_annotations`` ; le lot est désigné par ``(dataset_id, nom du
 fichier)``. Même sha256 : ignoré ; autre sha256 : refusé sans ``--replace``, remplacé avec.
@@ -30,7 +34,12 @@ from evaldojo.domain.ids import new_id
 from evaldojo.domain.measure import Annotator, ImportBatch
 from evaldojo.ports.annotation_source import AnnotationLine, AnnotationSource, AnnotationsRead
 from evaldojo.ports.measure_reader import MeasureReader
-from evaldojo.ports.measure_store import MeasureConflictError, MeasureSession, MeasureWriter
+from evaldojo.ports.measure_store import (
+    BenchLabelValue,
+    MeasureConflictError,
+    MeasureSession,
+    MeasureWriter,
+)
 
 NO_ITEM_REASON = "item absent : aucun item de ce dataset n'a cet item_id"
 DUPLICATE_REASON = "doublon : même item, même annotateur, même rubric_version"
@@ -61,11 +70,10 @@ class _Plan:
     unknown_dataset: bool = False
 
 
-def inconsistency_reason(author: str, label_values: frozenset[str], value: str) -> str:
-    known = ", ".join(sorted(label_values))
+def inconsistency_reason(author: str, bench: BenchLabelValue, value: str) -> str:
     return (
-        f"incohérence avec le banc : {author} a déjà étiqueté cet item {known} dans label, "
-        f"pas {value}"
+        f"incohérence avec le banc : {author} a déjà étiqueté cet item {bench.value} dans label "
+        f"(bench_commit {bench.bench_commit}), pas {value}"
     )
 
 
@@ -91,18 +99,26 @@ def _plan(
     for line in lines:
         annotation = line.annotation
         key = annotation.dedup_key
-        known = labelled.get((annotation.item_key, annotation.annotator_id), frozenset())
+        known = labelled.get((annotation.item_key, annotation.annotator_id), ())
+        current = known[-1] if known else None
         if annotation.item_key not in present:
             refusals.append((line.line, NO_ITEM_REASON))
-        elif known and known != {annotation.value}:
-            reason = inconsistency_reason(annotation.annotator_id, known, annotation.value)
+        elif current is not None and current.value != annotation.value:
+            reason = inconsistency_reason(annotation.annotator_id, current, annotation.value)
             refusals.append((line.line, reason))
         elif key in stored or key in seen:
             refusals.append((line.line, DUPLICATE_REASON))
         else:
             seen.add(key)
             accepted.append(line)
-            counted_once += bool(known)
+            if current is not None:
+                counted_once += 1
+                if any(bench.value != current.value for bench in known):
+                    warnings.append(
+                        f"ligne {line.line} : {annotation.annotator_id} a changé d'étiquette "
+                        f"dans label entre bench_commit ; comparée à celle du dernier importé "
+                        f"({current.bench_commit}, {current.value})"
+                    )
     if counted_once:
         warnings.append(
             f"{counted_once} annotation(s) de même valeur que l'étiquette du banc du même "

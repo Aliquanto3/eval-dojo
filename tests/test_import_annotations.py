@@ -103,7 +103,7 @@ DATA = [
     row(KEYS[0], "bruno", "true"),
     row(KEYS[0], "chloe", "false", critique="", rubric_version="", blind="false"),
     row(KEYS[1], "bruno", "undecidable", annotated_at="2026-12-20", blind=""),
-    row(KEYS[2], "bruno", "FALSE", annotated_at="2026-12-20T12:00:00+02:00", blind="1"),
+    row(KEYS[2], "bruno", "false", annotated_at="2026-12-20T12:00:00+02:00", blind="1"),
 ]
 EXPECTED = [
     (KEYS[0], "bruno", "true", "Réponse complète", "g1", "2026-12-20T10:30:00.000000Z", 1),
@@ -287,7 +287,7 @@ def test_label_author_value_must_match_the_bench_label(
     assert "anael.csv : importé, 3 acceptée(s), 1 refusée(s)" in out
     assert (
         "  refus : ligne 3 : incohérence avec le banc : anael a déjà étiqueté cet item false "
-        "dans label, pas true" in out
+        "dans label (bench_commit 213ff2b), pas true" in out
     )
     assert "1 annotation(s) de même valeur que l'étiquette du banc du même auteur" in out
     assert [line[:3] for line in rows(migrated, ANNOTATIONS)] == [
@@ -489,3 +489,99 @@ def test_imports_run_without_provider_keys_and_without_any_network_call(
     code, out, _ = annotate(path, capsys)
     assert code == 0, out
     assert rows(migrated, "SELECT COUNT(*) FROM annotation") == [(4,)]
+
+
+@pytest.mark.parametrize("kind", ["csv", "xlsx"])
+def test_headers_are_compared_exactly_without_trimming(
+    kind: str, bench: Path, migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    header = [" item_id", *HEADER[1:2], "Label", *HEADER[3:]]
+    path = WRITERS[kind](tmp_path / f"espaces.{kind}", [row()], header=header)
+    code, out, _ = annotate(path, capsys)
+    assert code == 1
+    assert "colonnes manquantes : item_id, label" in out
+    assert "colonnes en trop : ' item_id', 'Label'" in out
+    assert rows(migrated, "SELECT COUNT(*) FROM annotation") == [(0,)]
+
+
+@pytest.mark.parametrize("kind", ["csv", "xlsx"])
+def test_label_must_be_exact_and_identifiers_are_kept_as_they_are(
+    kind: str, bench: Path, migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = WRITERS[kind](
+        tmp_path / f"exact.{kind}",
+        [
+            row(KEYS[0], "bruno", "FALSE"),  # 2
+            row(KEYS[0], "chloe", "true "),  # 3
+            row(f"{KEYS[1]} ", "bruno", "true"),  # 4 : item_id non rogné, inconnu
+            row(KEYS[1], "  ", "true"),  # 5 : fait d'espaces, absent
+            row(KEYS[2], " bruno", "undecidable"),  # 6 : pseudonyme gardé tel quel
+        ],
+    )
+    code, out, _ = annotate(path, capsys)
+    assert code == 0, out
+    assert "1 acceptée(s), 4 refusée(s)" in out
+    for reason in (
+        "ligne 2 : label : 'FALSE' hors de true, false, undecidable",
+        "ligne 3 : label : 'true ' hors de true, false, undecidable",
+        "ligne 4 : item absent : aucun item de ce dataset n'a cet item_id",
+        "ligne 5 : annotator_id : absent",
+    ):
+        assert f"  refus : {reason}" in out
+    assert [line[:3] for line in rows(migrated, ANNOTATIONS)] == [
+        (KEYS[2], " bruno", "undecidable")
+    ]
+    assert (" bruno",) in rows(migrated, "SELECT id FROM annotator")
+
+
+def test_csv_text_is_kept_while_xlsx_integers_read_as_their_csv_export(
+    bench: Path, migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    annotate(write_csv(tmp_path / "a.csv", [row(KEYS[0], "7.0", rubric_version="1.0")]), capsys)
+    annotate(write_xlsx(tmp_path / "b.xlsx", [row(KEYS[1], 7.0, rubric_version=1.0)]), capsys)
+    stored = rows(migrated, "SELECT item_key, annotator_id, rubric_version FROM annotation")
+    assert sorted(stored) == [(KEYS[0], "7.0", "1.0"), (KEYS[1], "7", "1")]
+
+
+def test_label_changed_between_bench_commits_compares_with_the_last_imported(
+    bench: Path, migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # anael : KEYS[1] faux sous 213ff2b, vrai sous le commit importé ensuite.
+    write_labels(bench, [label_line(KEYS[0], True, "anael"), label_line(KEYS[1], True, "anael")])
+    assert run_import(bench, commit="9e8d7c6") == 0, capsys.readouterr().out
+    path = write_csv(
+        tmp_path / "anael.csv",
+        [row(KEYS[1], "anael", "true"), row(KEYS[1], "anael", "false", rubric_version="g2")],
+    )
+    code, out, _ = annotate(path, capsys)
+    assert code == 0, out
+    assert "1 acceptée(s), 1 refusée(s)" in out
+    assert (
+        "  refus : ligne 3 : incohérence avec le banc : anael a déjà étiqueté cet item true "
+        "dans label (bench_commit 9e8d7c6), pas false" in out
+    )
+    assert (
+        "  avertissement : ligne 2 : anael a changé d'étiquette dans label entre bench_commit ; "
+        "comparée à celle du dernier importé (9e8d7c6, true)" in out
+    )
+
+
+def test_corrupt_sheet_read_while_iterating_is_a_failed_batch(
+    bench: Path, migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import zipfile
+
+    good = write_xlsx(tmp_path / "bon.xlsx", [row()])
+    path = tmp_path / "casse.xlsx"
+    with zipfile.ZipFile(good) as source, zipfile.ZipFile(path, "w") as target:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename == "xl/worksheets/sheet1.xml":
+                data = data[: len(data) // 2]
+            target.writestr(entry, data)
+    code, out, _ = annotate(path, capsys)
+    assert code == 1, out
+    assert "fichier illisible : XLSX invalide" in out
+    assert rows(migrated, "SELECT status FROM import_batch WHERE kind = 'annotation'") == [
+        ("failed",)
+    ]

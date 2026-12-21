@@ -1,14 +1,20 @@
 """Lecteur d'un tableur d'annotations CSV UTF-8 ou XLSX, au format ``ed.annotation/1`` (AD-9).
 
-Les sept colonnes sont exactes (ordre libre) : un en-tête qui manque, est en trop ou est en
-double refuse le fichier entier. Les lignes sont validées une à une ; une ligne invalide est
-refusée avec son motif, les autres passent. Les numéros de ligne sont ceux du tableur.
+Les sept colonnes sont exactes (ordre libre) : les en-têtes sont comparés tels quels, sans
+rognage ni changement de casse (seul le BOM UTF-8 d'un CSV est retiré, et les colonnes vides à
+droite ignorées) ; un en-tête qui manque, est en trop ou est en double refuse le fichier entier.
+Les lignes sont validées une à une ; une ligne invalide est refusée avec son motif, les autres
+passent. Les numéros de ligne sont ceux du tableur.
 
-Normalisation : ``label`` ``true``/``false``/``undecidable`` sans tenir compte de la casse (un
-tableur écrit ``TRUE``), ou un booléen natif XLSX ; ``blind`` ``true``/``false``, ``1``/``0``
-ou booléen natif ; ``annotated_at`` en ISO 8601 (date seule ou horodatage, ``Z`` admis) ramené
-en UTC, une date sans fuseau étant lue comme UTC ; cellules XLSX numériques entières lues comme
-du texte pour ``item_id``, ``annotator_id`` et ``rubric_version``. Une cellule vide vaut ``None``.
+Valeurs : ``label`` vaut exactement ``true``, ``false`` ou ``undecidable`` (ni rognage ni casse ;
+un booléen natif XLSX, que le tableur crée quand on tape ``true``, vaut ``true``/``false``) ;
+``item_id`` et ``annotator_id`` sont pris tels quels (une cellule vide ou faite d'espaces est
+absente) ; ``blind`` ``true``/``false``, ``1``/``0`` ou booléen natif ; ``annotated_at`` en
+ISO 8601 (date seule ou horodatage, ``Z`` admis) ramené en UTC, une date sans fuseau étant lue
+comme UTC ; ``critique`` et ``rubric_version`` sont rognés. Une cellule vide vaut ``None``.
+Cellule XLSX numérique : le texte qu'en écrirait l'export CSV du tableur (format standard), un
+nombre entier sans décimale (``7`` ou ``7.0`` stocké donnent ``"7"``) ; une cellule CSV est du
+texte, gardé tel quel (``"7.0"`` reste ``"7.0"``).
 Le CSV est lu en UTF-8 (BOM toléré) ; le séparateur est celui de la ligne d'en-tête (virgule,
 point-virgule ou tabulation, comme l'écrit un tableur en français). Le XLSX est lu en lecture
 seule, première feuille, depuis les octets du fichier : rien n'est gardé ouvert (Windows).
@@ -41,8 +47,8 @@ class _Refusal(Exception):
     """Une ligne refusée ; le message est son motif."""
 
 
-def _text(value: Any) -> str | None:
-    """Texte rogné d'une cellule, ``None`` si vide."""
+def _raw(value: Any) -> str | None:
+    """Texte d'une cellule, sans rognage ; ``None`` si la cellule est vide."""
     if value is None:
         return None
     if isinstance(value, bool):
@@ -51,29 +57,29 @@ def _text(value: Any) -> str | None:
         value = int(value)
     if isinstance(value, datetime | date):
         value = value.isoformat()
-    text = str(value).strip()
+    return str(value)
+
+
+def _text(value: Any) -> str | None:
+    """Texte rogné d'une cellule, ``None`` si vide."""
+    text = (_raw(value) or "").strip()
     return text or None
 
 
 def _required(row: dict[str, Any], column: str) -> str:
-    text = _text(row[column])
-    if text is None:
+    """Identifiant pris tel quel (AD-19) ; absent si la cellule est vide ou faite d'espaces."""
+    text = _raw(row[column])
+    if text is None or not text.strip():
         raise _Refusal(f"{column} : absent")
     return text
 
 
 def _label(row: dict[str, Any]) -> HumanValue:
-    value = row["label"]
-    if isinstance(value, bool):
-        text = "true" if value else "false"
-    else:
-        text = (_text(value) or "").lower()
+    text = _raw(row["label"])
+    if text is None or not text.strip():
+        raise _Refusal("label : absent")
     if text not in _LABELS:
-        shown = _text(value)
-        raise _Refusal(
-            "label : "
-            + ("absent" if shown is None else f"{shown!r} hors de true, false, undecidable")
-        )
+        raise _Refusal(f"label : {text!r} hors de true, false, undecidable")
     return cast(HumanValue, text)
 
 
@@ -139,9 +145,11 @@ def _csv_rows(data: bytes) -> Iterator[_Cells]:
         raise _Unreadable("fichier illisible : le CSV doit être en UTF-8") from None
     first = text.split("\n", 1)[0]
     delimiter = max(_DELIMITERS, key=first.count)
-    yield from (
-        tuple(cells) for cells in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
-    )
+    try:
+        for cells in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter):
+            yield tuple(cells)
+    except csv.Error as error:
+        raise _Unreadable(f"fichier illisible : CSV invalide ({error})") from None
 
 
 def _xlsx_rows(data: bytes) -> Iterator[_Cells]:
@@ -151,8 +159,19 @@ def _xlsx_rows(data: bytes) -> Iterator[_Cells]:
         raise _Unreadable(f"fichier illisible : XLSX invalide ({type(error).__name__})") from None
     try:
         sheet = workbook.worksheets[0] if workbook.worksheets else None
-        if sheet is not None:
-            yield from sheet.iter_rows(values_only=True)
+        if sheet is None:
+            return
+        rows = sheet.iter_rows(values_only=True)
+        while True:
+            try:
+                cells = next(rows)
+            except StopIteration:
+                return
+            except Exception as error:  # noqa: BLE001 - feuille corrompue : types variés
+                raise _Unreadable(
+                    f"fichier illisible : XLSX invalide ({type(error).__name__})"
+                ) from None
+            yield cells
     finally:
         workbook.close()
 
@@ -213,7 +232,7 @@ class AnnotationSpreadsheet:
         first = next(rows, None)
         if first is None:
             raise _Unreadable("fichier vide : aucune ligne d'en-têtes")
-        header = [_text(cell) or "" for cell in first]
+        header = [_raw(cell) or "" for cell in first]
         while header and not header[-1]:
             header.pop()  # colonnes vides à droite, fréquentes dans un tableur
         if problem := _header_problem(header):

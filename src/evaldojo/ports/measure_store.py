@@ -34,6 +34,14 @@ class LabelSummary:
     authors: frozenset[str] = frozenset()
 
 
+@dataclass(frozen=True)
+class BenchLabelValue:
+    """Valeur d'une étiquette du banc (``label``) sous un ``bench_commit``."""
+
+    bench_commit: str
+    value: str
+
+
 class MeasureWriter(Protocol):
     def add_datasets(self, datasets: Iterable[Dataset]) -> None: ...
 
@@ -83,9 +91,10 @@ class MeasureWriter(Protocol):
 
     def label_values(
         self, dataset_id: str, item_keys: Collection[str]
-    ) -> dict[tuple[str, str], frozenset[str]]:
-        """Valeurs de ``label`` (banc) par ``(item_key, author)`` pour ces items (lecture) ;
-        plusieurs valeurs si l'auteur a étiqueté l'item sous plusieurs ``bench_commit``."""
+    ) -> dict[tuple[str, str], tuple[BenchLabelValue, ...]]:
+        """Étiquettes de ``label`` (banc) par ``(item_key, author)`` pour ces items (lecture),
+        une par ``bench_commit``, du commit importé le plus tôt au dernier importé (date d'import
+        d'un commit : son plus ancien lot ``committed``, comme AD-7)."""
         ...
 
     def label_summary(

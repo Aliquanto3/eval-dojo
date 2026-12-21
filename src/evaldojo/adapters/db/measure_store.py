@@ -31,7 +31,7 @@ from evaldojo.domain.measure import (
     Label,
     Verdict,
 )
-from evaldojo.ports.measure_store import LabelSummary, MeasureConflictError
+from evaldojo.ports.measure_store import BenchLabelValue, LabelSummary, MeasureConflictError
 
 _KEY_CHUNK = 500  # bien sous la limite de variables liées de SQLite
 
@@ -154,18 +154,39 @@ class SqlMeasureWriter:
 
     def label_values(
         self, dataset_id: str, item_keys: Collection[str]
-    ) -> dict[tuple[str, str], frozenset[str]]:
+    ) -> dict[tuple[str, str], tuple[BenchLabelValue, ...]]:
         label = schema.label
-        values: dict[tuple[str, str], set[str]] = {}
+        batch = schema.import_batch
+        imported = (
+            select(batch.c.bench_commit, func.min(batch.c.created_at).label("imported_at"))
+            .where(batch.c.status == "committed", batch.c.bench_commit.is_not(None))
+            .group_by(batch.c.bench_commit)
+            .subquery()
+        )
+        found: dict[tuple[str, str], list[tuple[Any, str, str]]] = {}
         wanted = sorted(set(item_keys))
         for start in range(0, len(wanted), _KEY_CHUNK):
             chunk = wanted[start : start + _KEY_CHUNK]
-            query = select(label.c.item_key, label.c.author, label.c.value).where(
-                label.c.dataset_id == dataset_id, label.c.item_key.in_(chunk)
+            query = (
+                select(
+                    label.c.item_key,
+                    label.c.author,
+                    label.c.value,
+                    label.c.bench_commit,
+                    imported.c.imported_at,
+                )
+                .join(imported, imported.c.bench_commit == label.c.bench_commit)
+                .where(label.c.dataset_id == dataset_id, label.c.item_key.in_(chunk))
             )
-            for item_key, author, value in self._connection.execute(query):
-                values.setdefault((item_key, author), set()).add(value)
-        return {pair: frozenset(found) for pair, found in values.items()}
+            for item_key, author, value, commit, imported_at in self._connection.execute(query):
+                found.setdefault((item_key, author), []).append((imported_at, commit, value))
+        return {
+            pair: tuple(
+                BenchLabelValue(bench_commit=commit, value=value)
+                for _, commit, value in sorted(labels)
+            )
+            for pair, labels in found.items()
+        }
 
     def label_summary(
         self, dataset_id: str, bench_commit: str, *, excluding_batches: Collection[str] = ()
