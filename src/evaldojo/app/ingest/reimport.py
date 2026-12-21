@@ -35,7 +35,10 @@ def modified_data_reason(previous: ImportBatch) -> str:
 
 
 def replaced_warning(previous: ImportBatch) -> str:
-    return f"remplace le lot {previous.id} (sha256 {previous.file_sha256})"
+    return (
+        f"remplace le lot {previous.id} (sha256 {previous.file_sha256}, "
+        f"{previous.accepted} ligne(s) acceptée(s) supprimée(s))"
+    )
 
 
 def retry_warning(batch_id: str) -> str:

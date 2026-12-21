@@ -32,11 +32,20 @@ from evaldojo.domain.import_batches import (
     latest_complete,
 )
 from evaldojo.domain.measure import ImportBatch
-from tests.bench_fixture import BENCH_COMMIT, CAMPAIGN, KEYS, line_v1, write_folder, write_judge
+from tests.bench_fixture import (
+    BENCH_COMMIT,
+    CAMPAIGN,
+    KEYS,
+    line_v1,
+    manifest,
+    write_folder,
+    write_judge,
+)
 
 OTHER_COMMIT = "9f8e7d6"
 OPUS_PATH = f"campaigns/{CAMPAIGN}/judgment-opus"
-LABELS = f"campaigns/{CAMPAIGN}/calibration/labels.jsonl"
+# Chemins confirmés par 8.4 sur le banc réel : étiquettes communes à la racine de --data.
+LABELS = "calibration/labels.jsonl"
 REPORT = f"campaigns/{CAMPAIGN}/calibration-report.json"
 
 
@@ -152,7 +161,9 @@ def test_replace_deletes_the_old_batch_and_imports_the_new_one(
     new_id, status, accepted, new_sha, warnings = rows[0]
     assert (status, accepted) == ("committed", 2)
     assert new_id != old_id and new_sha != old_sha
-    assert json.loads(warnings) == [f"remplace le lot {old_id} (sha256 {old_sha})"]
+    assert json.loads(warnings) == [
+        f"remplace le lot {old_id} (sha256 {old_sha}, 3 ligne(s) acceptée(s) supprimée(s))"
+    ]
     assert _rows(migrated, f"SELECT count(*) FROM verdict WHERE import_batch_id = '{old_id}'") == [
         (0,)
     ]
@@ -270,9 +281,9 @@ def _failed_opus(migrated: Path, bench: Path) -> str:
     return batch_id
 
 
-def _retry(batch_id: str, bench: Path | None) -> int:
+def _retry(batch_id: str, bench: Path | None, *extra: str) -> int:
     data = [] if bench is None else ["--data", str(bench)]
-    return cli.main(["import", "--retry", batch_id, *data])
+    return cli.main(["import", "--retry", batch_id, *data, *extra])
 
 
 def test_retry_replays_a_failed_batch_into_a_new_batch(
@@ -321,7 +332,26 @@ def test_retry_refuses_unknown_committed_or_missing_data(
     assert _retry(committed_id, None) == 1
     assert "--retry demande --data" in capsys.readouterr().err
     assert cli.main(["import", "--data", str(bench)]) == 1
-    assert "--data du groupe import ne sert qu'avec --retry." in capsys.readouterr().err
+    assert "--data et --bench-repo du groupe import ne servent qu'avec --retry." in (
+        capsys.readouterr().err
+    )
+    assert cli.main(["import", "--bench-repo", str(bench)]) == 1
+    assert "ne servent qu'avec --retry" in capsys.readouterr().err
+
+
+def test_retry_with_bench_repo_records_the_ancestry_warning(migrated: Path, tmp_path: Path) -> None:
+    root = tmp_path / "bench"
+    document = manifest("opus")
+    document["informative"]["code_commit"] = None
+    write_folder(root, "opus", [line_v1(key) for key in KEYS], document)
+    failed_id = _failed_opus(migrated, root)
+
+    assert _retry(failed_id, root, "--bench-repo", str(tmp_path)) == 0
+    ((warnings,),) = _rows(migrated, "SELECT warnings FROM import_batch WHERE status = 'committed'")
+    assert json.loads(warnings) == [
+        "code_commit nul : ascendance non vérifiable",
+        f"reprise du lot {failed_id}",
+    ]
 
 
 def test_retry_of_a_folder_that_disappeared(
@@ -382,21 +412,45 @@ def test_latest_complete_commit_returns_the_last_complete_one(
     assert _import(bench, commit=OTHER_COMMIT) == 0
     assert reader.latest_complete_commit(CAMPAIGN) is None
 
-    _add_batch(session, LABELS, BENCH_COMMIT, "committed")
-    report = _add_batch(session, REPORT, BENCH_COMMIT, "committed")
-    _add_batch(session, LABELS, OTHER_COMMIT, "committed")
-    _add_batch(session, REPORT, OTHER_COMMIT, "failed")
+    gemini = f"campaigns/{CAMPAIGN}/judgment-gemini"  # premier dossier importé
+    first = reader.committed_batch(CAMPAIGN, BENCH_COMMIT, gemini)
+    second = reader.committed_batch(CAMPAIGN, OTHER_COMMIT, gemini)
+    assert first is not None and second is not None
 
+    # Chemins exacts des lots d'étiquettes et de rapport écrits par 8.4.
+    _add_batch(session, "calibration/labels.jsonl", BENCH_COMMIT, "committed")
+    _add_batch(session, f"campaigns/{CAMPAIGN}/calibration-report.json", BENCH_COMMIT, "committed")
+    _add_batch(session, "calibration/labels.jsonl", OTHER_COMMIT, "committed")
+    _add_batch(session, f"campaigns/{CAMPAIGN}/calibration-report.json", OTHER_COMMIT, "failed")
+
+    # Date d'import : celle du premier lot committed du commit (son premier import).
     assert reader.latest_complete_commit(CAMPAIGN) == CompleteCommit(
-        bench_commit=BENCH_COMMIT, imported_at=report.created_at
+        bench_commit=BENCH_COMMIT, imported_at=first.created_at
     )
     assert reader.latest_complete_commit("autre-campagne") is None
 
     # Le rapport du second commit, repris et committed : le second commit devient le dernier.
-    fixed = _add_batch(session, REPORT, OTHER_COMMIT, "committed")
+    _add_batch(session, REPORT, OTHER_COMMIT, "committed")
     assert reader.latest_complete_commit(CAMPAIGN) == CompleteCommit(
-        bench_commit=OTHER_COMMIT, imported_at=fixed.created_at
+        bench_commit=OTHER_COMMIT, imported_at=second.created_at
     )
+
+
+def test_replace_on_an_older_commit_keeps_the_latest_complete_commit(
+    migrated: Path, bench: Path, stores: tuple[SqlMeasureSession, SqlMeasureReader]
+) -> None:
+    """AD-7 : un --replace sur un commit plus ancien n'en fait pas le dernier importé."""
+    session, reader = stores
+    for commit in (BENCH_COMMIT, OTHER_COMMIT):
+        assert _import(bench, commit=commit) == 0
+        _add_batch(session, LABELS, commit, "committed")
+        _add_batch(session, REPORT, commit, "committed")
+    latest = reader.latest_complete_commit(CAMPAIGN)
+    assert latest is not None and latest.bench_commit == OTHER_COMMIT
+
+    _rewrite_opus(bench, KEYS[:2])
+    assert _import(bench, "--replace", commit=BENCH_COMMIT) == 0
+    assert reader.latest_complete_commit(CAMPAIGN) == latest
 
 
 def _batch(path: str, status: str = "committed", commit: str = "c1", minute: int = 0):
@@ -415,7 +469,7 @@ def test_complete_commits_rules() -> None:
     judge = "campaigns/c/judgment-opus"
     whole = [_batch(judge), _batch(LABELS, minute=1), _batch(REPORT, minute=2)]
     expected = CompleteCommit(
-        bench_commit="c1", imported_at=datetime(2026, 12, 21, 10, 2, tzinfo=UTC)
+        bench_commit="c1", imported_at=datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
     )
     assert latest_complete(whole) == expected
     # Un dossier failed puis repris committed compte ; un dossier resté failed bloque.
@@ -428,7 +482,7 @@ def test_complete_commits_rules() -> None:
     # Deux commits complets : le dernier importé, à égalité départagé par le commit.
     later = [_batch(p, commit="c0", minute=9) for p in (judge, LABELS, REPORT)]
     assert [c.bench_commit for c in complete_commits([*whole, *later])] == ["c1", "c0"]
-    same = [_batch(p, commit="c2", minute=2) for p in (judge, LABELS, REPORT)]
+    same = [_batch(p, commit="c2", minute=0) for p in (judge, LABELS, REPORT)]
     assert latest_complete([*same, *whole]) == replace(expected, bench_commit="c2")
 
 

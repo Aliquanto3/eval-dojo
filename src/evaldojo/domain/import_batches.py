@@ -2,10 +2,14 @@
 
 Un lot du banc est désigné par ``(campaign_id, bench_commit, relative_path)``, le chemin
 relatif à la racine des données du banc, en POSIX (``campaigns/<c>/judgment-<juge>``,
-``campaigns/<c>/calibration/labels.jsonl``, ``campaigns/<c>/calibration-report.json``).
-Une campagne est complète pour un commit quand chaque dossier de jugement importé, ses
-étiquettes et son rapport ont un lot ``committed``. Les dossiers de rejeu, sautés sans lot
-jusqu'à CAP-10, n'entrent pas dans ce compte.
+``calibration/labels.jsonl``, commun à toutes les campagnes, et
+``campaigns/<c>/calibration-report.json``). Une campagne est complète pour un commit quand
+chaque dossier de jugement importé, ses étiquettes et son rapport ont un lot ``committed``.
+Les dossiers de rejeu, sautés sans lot jusqu'à CAP-10, n'entrent pas dans ce compte.
+
+Date d'import d'un commit (AD-7, « le dernier importé ») : celle de son plus ancien lot
+``committed``, soit le premier import du commit. Un ``--replace`` ou une reprise ultérieurs
+n'en font pas le dernier importé : seul un commit importé après lui le devient.
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ def is_calibration_report_path(relative_path: str) -> bool:
 @dataclass(frozen=True, kw_only=True)
 class CompleteCommit:
     """Dernier ``bench_commit`` complet d'une campagne et sa date d'import (UTC) : celle du
-    plus récent lot ``committed`` de ce commit."""
+    plus ancien lot ``committed`` de ce commit (son premier import)."""
 
     bench_commit: str
     imported_at: datetime
@@ -66,7 +70,7 @@ def complete_commits(batches: Iterable[ImportBatch]) -> list[CompleteCommit]:
         has_labels = any(is_labels_path(path) and committed[path] for path in committed)
         has_report = any(is_calibration_report_path(path) and committed[path] for path in committed)
         if judgments and has_labels and has_report and all(committed.values()):
-            imported_at = max(batch.created_at for group in committed.values() for batch in group)
+            imported_at = min(batch.created_at for group in committed.values() for batch in group)
             found.append(CompleteCommit(bench_commit=commit, imported_at=imported_at))
     return sorted(found, key=lambda complete: (complete.imported_at, complete.bench_commit))
 

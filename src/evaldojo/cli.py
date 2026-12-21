@@ -72,8 +72,8 @@ def cmd_serve(_args: argparse.Namespace, settings: Settings) -> int:
 def cmd_import_without_source(args: argparse.Namespace, settings: Settings) -> int:
     if args.retry is not None:
         return cmd_import_retry(args, settings)
-    if args.retry_data is not None:
-        _error("--data du groupe import ne sert qu'avec --retry.")
+    if args.retry_data is not None or args.retry_bench_repo is not None:
+        _error("--data et --bench-repo du groupe import ne servent qu'avec --retry.")
         return 1
     _error("Précisez la source de l'import : evaldojo import bench (voir --help).")
     return 1
@@ -148,13 +148,17 @@ def cmd_import_retry(args: argparse.Namespace, settings: Settings) -> int:
     except DatabaseNotReadyError as error:
         _error(str(error))
         return 1
+    repo = args.retry_bench_repo
+    ancestry = GitAncestry(repo) if repo is not None else None
     engine = create_db_engine(settings.database_path)
     try:
         reader = SqlMeasureReader(engine)
         batch = batch_to_retry(reader, args.retry)
         assert batch.campaign_id is not None and batch.bench_commit is not None
         source = BenchDirectory(args.retry_data, batch.campaign_id, batch.bench_commit)
-        report = retry_judgment_batch(source, SqlMeasureSession(engine), reader, args.retry)
+        report = retry_judgment_batch(
+            source, SqlMeasureSession(engine), reader, args.retry, ancestry=ancestry
+        )
     except (RetryError, BenchDataError) as error:
         _error(str(error))
         return 1
@@ -223,6 +227,13 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="avec --retry : racine des données du banc, qui contient campaigns/",
+    )
+    import_parser.add_argument(
+        "--bench-repo",
+        dest="retry_bench_repo",
+        type=Path,
+        default=None,
+        help="avec --retry : clone du banc, vérifie que code_commit est un ancêtre du commit",
     )
     import_parser.set_defaults(handler=cmd_import_without_source)
     _add_import_commands(import_parser.add_subparsers(dest="import_kind", metavar="SOURCE"))

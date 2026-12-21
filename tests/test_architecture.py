@@ -486,25 +486,35 @@ ALLOWED_DELETIONS = {
 
 def deletion_sites(sources: dict[str, str]) -> set[str]:
     """``module.fonction : appel`` de chaque suppression : appel nommé ``delete``,
-    ``delete_batch`` ou ``exec_driver_sql``, ou SQL textuel ``DELETE FROM``."""
+    ``delete_batch`` ou ``exec_driver_sql`` (alias d'import compris), ou SQL textuel
+    ``DELETE FROM``."""
     sites: set[str] = set()
 
-    def visit(node: ast.AST, scope: str) -> None:
+    def visit(node: ast.AST, scope: str, aliases: dict[str, str]) -> None:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             scope = f"{scope}.{node.name}"
         if isinstance(node, ast.Call):
             func = node.func
             name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            name = aliases.get(name, name)
             if name in DELETE_CALLS:
                 sites.add(f"{scope} : {name}")
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             if TEXTUAL_DELETE.search(node.value):
                 sites.add(f"{scope} : SQL {node.value[:40]!r}")
         for child in ast.iter_child_nodes(node):
-            visit(child, scope)
+            visit(child, scope, aliases)
 
     for module, source in sources.items():
-        visit(ast.parse(source), module)
+        tree = ast.parse(source)
+        aliases = {
+            alias.asname: alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+            if alias.asname is not None
+        }
+        visit(tree, module, aliases)
     return sites
 
 
@@ -523,6 +533,7 @@ def test_replace_is_the_only_deletion() -> None:
         "def purge(c):\n    c.execute(text('DELETE FROM label'))",
         "def purge(c):\n    c.exec_driver_sql('select 1')",
         "def again(w):\n    w.delete_batch('x', successor_id='y')",
+        "from sqlalchemy import delete as purge\ndef p(c):\n    c.execute(purge(schema.label))",
         "SQL = 'drop table item'",
     ],
 )
