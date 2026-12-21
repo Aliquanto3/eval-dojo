@@ -179,3 +179,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 02:07 · 10.1 · review · acceptable, 2 Important corrigés (rejeux rangés comptés en base, rejeu resté à part signalé et rangé par --replace) ; CI verte run 50704963169 · 0c6486b
 - 2026-12-21 02:07 · 10.1 · fusion · PR #22 MERGED · a50b4f7
 - 2026-12-21 02:07 · 10.4 · rebase · sur a50b4f7 sans conflit, 32 tests ciblés verts avec données réelles ; PR #23 · 753ae1c
+- 2026-12-21 02:10 · 10.4 · CI · verte (3 OS, run 50705352603) · 753ae1c
+- 2026-12-21 02:10 · 10.4 · review · lancée (Opus, avec harmonisation de « point » dans delta.html) · 753ae1c
