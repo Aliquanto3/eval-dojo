@@ -159,3 +159,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:30 · 8.6 · dev · lancé (dev-story Sonnet, worktree s8.6) · 65faff4
 - 2026-12-21 01:37 · 8.6 · dev · fini (332 tests ; pilote : 2 acceptées, 1 refusée pour incohérence avec le banc ; PR #21) · 9669c40
 - 2026-12-21 01:37 · 8.6 · second-avis · lancé · 9669c40
+- 2026-12-21 01:39 · 8.6 · CI · verte (3 OS, run 50701965461) · 9669c40
+- 2026-12-21 01:39 · 8.6 · second-avis · 4 medium (en-têtes et label tolérants, pseudonyme rogné, incohérence sur deux commits), 3 low · 9669c40
+- 2026-12-21 01:39 · 8.6 · décision · lettre du critère : en-têtes, label et pseudonymes exacts (question 11 laissée à Anaël) · 9669c40
+- 2026-12-21 01:39 · 8.6 · review · lancée (Opus) · 9669c40
