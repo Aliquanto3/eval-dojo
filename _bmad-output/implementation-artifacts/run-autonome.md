@@ -170,3 +170,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:56 · 10.1 · second-avis · lancé · a11586e
 - 2026-12-21 01:56 · run · décision · 10.4 empilée sur la branche de 10.1 (contrats verdicts_for_metrics, replay_passes posés) pour gagner une vague ; rebase après fusion de 10.1 · a11586e
 - 2026-12-21 01:56 · 10.4 · dev · lancé (dev-story Sonnet, worktree s10.4, branche story/10.4-stabilite) · a11586e
+- 2026-12-21 01:59 · 10.1 · CI · verte (3 OS, run 50704033035) · a11586e
+- 2026-12-21 01:59 · 10.1 · second-avis · 2 medium (avertissement compte les dossiers et non les rejeux rangés, rejeu importé avant son original), 4 low · a11586e
+- 2026-12-21 01:59 · 10.1 · review · lancée (Opus, signatures du lecteur figées pour 10.4) · a11586e
