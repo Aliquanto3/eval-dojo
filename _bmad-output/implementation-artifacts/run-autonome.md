@@ -135,3 +135,8 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:03 · 8.5 · dev · fini (243 tests, PR #19) · fd35299
 - 2026-12-21 01:03 · 8.5 · second-avis · lancé · fd35299
 - 2026-12-21 01:03 · 8.5 · décision · sha changé refusé sans lot failed ; --retry crée un nouveau lot et garde le lot failed en historique ; --replace rattache les items de l'ancien lot au nouveau ; labels.jsonl toujours relu à sha égal (AD-9), idempotent par dedup_key — à intégrer par 8.4 au rebase · fd35299
+- 2026-12-21 01:05 · run · décision · données réelles du banc trouvées sur le poste (slm-quality-bench/data/quality_bench) : QUALITY_BENCH_DATA posée pour les essais locaux · —
+- 2026-12-21 01:05 · 8.3 · pilote · test de contrat AD-19 (875 key) vert sur données réelles · b024302
+- 2026-12-21 01:05 · 10.2 · pilote · opus = 12/875 et gemini-decision = None vérifiés sur données réelles (77 tests ciblés verts) · b024302
+- 2026-12-21 01:05 · 8.5 · CI · verte (3 OS, run 50698315766) · fd35299
+- 2026-12-21 01:05 · 8.4 · dev · fini (270 tests ; pilote : 100 étiquettes acceptées, rapport importé, écarts au protocole 12 négatives sur 30 et 1 annotateur sur 3) · 3646423
