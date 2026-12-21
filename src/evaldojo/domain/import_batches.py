@@ -5,7 +5,8 @@ relatif à la racine des données du banc, en POSIX (``campaigns/<c>/judgment-<j
 ``calibration/labels.jsonl``, commun à toutes les campagnes, et
 ``campaigns/<c>/calibration-report.json``). Une campagne est complète pour un commit quand
 chaque dossier de jugement importé, ses étiquettes et son rapport ont un lot ``committed``.
-Les dossiers de rejeu, sautés sans lot jusqu'à CAP-10, n'entrent pas dans ce compte.
+Les dossiers de rejeu sont des dossiers de jugement comme les autres et entrent dans ce
+compte (CAP-10, story 10.1).
 
 Date d'import d'un commit (AD-7, « le dernier importé ») : celle de son plus ancien lot
 ``committed``, soit le premier import du commit. Un ``--replace`` ou une reprise ultérieurs

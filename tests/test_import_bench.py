@@ -13,7 +13,6 @@ import pytest
 
 import evaldojo.cli as cli
 from evaldojo.adapters.ingest.git_repo import GitAncestry
-from evaldojo.app.ingest.bench import REPLAY_SKIPPED
 from tests.bench_fixture import (
     BENCH_COMMIT,
     CAMPAIGN,
@@ -83,8 +82,9 @@ def test_campaign_import_writes_one_batch_per_judge(
         "campaign_id, bench_commit FROM import_batch ORDER BY relative_path",
     )
     judges = ["opus", "opus-rationale", *WHOLE_JUDGES]
+    folders = [*judges, *REPLAYS]  # CAP-10 : les rejeux ont chacun leur lot (story 10.1)
     assert sorted(row[0] for row in batches) == sorted(
-        f"campaigns/{CAMPAIGN}/judgment-{judge}" for judge in judges
+        f"campaigns/{CAMPAIGN}/judgment-{judge}" for judge in folders
     )
     assert {row[1] for row in batches} == {"committed"}
     assert {row[6:] for row in batches} == {("bench", CAMPAIGN, BENCH_COMMIT)}
@@ -99,7 +99,7 @@ def test_campaign_import_writes_one_batch_per_judge(
     manifests = _rows(
         migrated, "SELECT judge_id, manifest_hash, import_batch_id FROM judgment_manifest"
     )
-    assert sorted(row[0] for row in manifests) == sorted(judges)
+    assert sorted(row[0] for row in manifests) == sorted(folders)
 
     verdicts = _rows(
         migrated,
@@ -107,9 +107,14 @@ def test_campaign_import_writes_one_batch_per_judge(
         "v.judgment_manifest_id = m.id, v.import_batch_id = m.import_batch_id "
         "FROM verdict v JOIN judgment_manifest m ON m.id = v.judgment_manifest_id",
     )
-    assert len(verdicts) == 3 * 4 + 2
+    assert len(verdicts) == 3 * 7 + 2
+    ranks = {"opus-replay": 1, "opus-replay-2": 2, "opus-replay-3": 3}
     for judge_id, origin, role, replay_index, replay_group, same_manifest, same_batch in verdicts:
-        assert (origin, role, replay_index, replay_group) == ("bench_import", "A", 0, judge_id)
+        assert (origin, role) == ("bench_import", "A")
+        if replay_group in ranks:
+            assert (judge_id, replay_index) == ("opus", ranks[replay_group])
+        else:
+            assert (judge_id, replay_index) == (replay_group, 0)
         assert same_manifest and same_batch
     # CAP-8 : un juge jamais vu entre au rôle A, et les suffixes non-rejeu gardent l'id entier.
     assert {row[0] for row in verdicts} == set(judges)
@@ -121,14 +126,10 @@ def test_campaign_import_writes_one_batch_per_judge(
     assert _rows(migrated, "SELECT id, kind FROM dataset") == [(CAMPAIGN, "bench")]
 
     for replay in REPLAYS:
-        assert f"judgment-{replay} : sauté, 0 acceptée(s), 0 refusée(s)" in out
-    assert out.count(f"  avertissement : {REPLAY_SKIPPED}") == 3
+        assert f"judgment-{replay} : importé, 3 acceptée(s), 0 refusée(s)" in out
+    assert "CAP-10" not in out and "judgment-opus-replay : sauté" not in out
     assert "judgment-opus : importé, 3 acceptée(s), 0 refusée(s)" in out
     assert '  refus : ligne 3 : verdict hors table : "oui"' in out
-
-
-def test_replay_warning_is_the_exact_contract_text() -> None:
-    assert REPLAY_SKIPPED == "rejeu : pris en charge par CAP-10"
 
 
 def test_refused_folder_writes_no_line_and_others_continue(
