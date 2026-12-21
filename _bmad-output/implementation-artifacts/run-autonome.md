@@ -42,7 +42,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 - Lecteurs de la base dans `adapters.db` (seul à importer `adapters.db.schema`) ; écriture par `SqlMeasureWriter` seul, appelé par `app.ingest` seul (8.2).
 - Réimport (8.5) : `app.ingest.reimport.decide(...)` puis `batch_transaction(session, batch, decision)` pour tout lot ; port de lecture `MeasureReader` (`latest_complete_commit`, `import_batch`, `committed_batch`).
 - `domain.hashing.sha256_canonical` (8.3) ; `domain.metrics.test_retest_noise` et `Noise` (10.2) ; `domain.metrics.Delta` et `web/templates/delta.html` (10.3) ; `domain.metrics.wilson` (10.4).
-- Avertissement d'import des rejeux jusqu'à 10.1 : texte exact « rejeu : pris en charge par CAP-10 ».
+- Avertissement « rejeu : pris en charge par CAP-10 » : supprimé par 10.1 (rejeux importés).
 
 ## Brief
 
@@ -166,3 +166,7 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:47 · 8.6 · review · acceptable, 4 Important corrigés (lettre du critère, incohérence sur deux commits) ; CI verte run 50702806418 · 94b2ef4
 - 2026-12-21 01:47 · 8.6 · fusion · PR #21 MERGED · 2c312e2
 - 2026-12-21 01:47 · 10.1 · dev · lancé (dev-story Opus, worktree s10.1) · 2c312e2
+- 2026-12-21 01:56 · 10.1 · dev · fini (356 tests avec données réelles ; pilote : opus 875 × 4 rangs, bruit 12/875 via replay_passes, relance sans ajout ; PR #22) · a11586e
+- 2026-12-21 01:56 · 10.1 · second-avis · lancé · a11586e
+- 2026-12-21 01:56 · run · décision · 10.4 empilée sur la branche de 10.1 (contrats verdicts_for_metrics, replay_passes posés) pour gagner une vague ; rebase après fusion de 10.1 · a11586e
+- 2026-12-21 01:56 · 10.4 · dev · lancé (dev-story Sonnet, worktree s10.4, branche story/10.4-stabilite) · a11586e
