@@ -192,20 +192,18 @@ def test_unencodable_string_is_refused_before_the_database(
     assert "chaîne non encodable en UTF-8" in capsys.readouterr().out
 
 
-def test_second_run_is_refused_by_the_database_without_duplicates(
+def test_second_run_is_ignored_without_duplicates(
     migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Sans la politique de réimport (8.5), une seconde passe échoue proprement."""
+    """Politique de réimport (8.5) : même sha256 sous le même commit, dossier ignoré."""
     root = tmp_path / "bench"
     write_judge(root, "opus")
     assert _import(root) == 0
-    assert _import(root) == 1
-    statuses = _rows(migrated, "SELECT status, reasons FROM import_batch ORDER BY created_at")
-    assert [row[0] for row in statuses] == ["committed", "failed"]
-    assert "écriture refusée par la base, lot annulé" in statuses[1][1]
+    assert _import(root) == 0
+    assert _rows(migrated, "SELECT status FROM import_batch") == [("committed",)]
     assert _rows(migrated, "SELECT count(*) FROM verdict") == [(3,)]
     assert _rows(migrated, "SELECT count(*) FROM judgment_manifest") == [(1,)]
-    assert "judgment-opus : refusé" in capsys.readouterr().out
+    assert "judgment-opus : ignoré (déjà importé" in capsys.readouterr().out
 
 
 def test_import_needs_a_migrated_database(

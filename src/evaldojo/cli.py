@@ -17,11 +17,13 @@ from sqlalchemy.exc import DatabaseError
 from evaldojo import __version__
 from evaldojo.adapters.db.backup import backup_database
 from evaldojo.adapters.db.engine import create_db_engine
+from evaldojo.adapters.db.measure_reader import SqlMeasureReader
 from evaldojo.adapters.db.measure_store import SqlMeasureSession
 from evaldojo.adapters.db.migrations import MigrationsNotFoundError, upgrade_to_head
 from evaldojo.adapters.ingest.bench import BenchDirectory
 from evaldojo.adapters.ingest.git_repo import GitAncestry
-from evaldojo.app.ingest.bench import FolderReport, import_bench_judgments
+from evaldojo.app.ingest.bench import FolderReport, import_bench_judgments, retry_judgment_batch
+from evaldojo.app.ingest.reimport import RetryError, batch_to_retry
 from evaldojo.ports.bench_source import BenchDataError
 from evaldojo.settings import Settings
 from evaldojo.web.app import DatabaseNotReadyError, create_app, ensure_database_ready
@@ -67,15 +69,30 @@ def cmd_serve(_args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
-def cmd_import_without_source(_args: argparse.Namespace, _settings: Settings) -> int:
+def cmd_import_without_source(args: argparse.Namespace, settings: Settings) -> int:
+    if args.retry is not None:
+        return cmd_import_retry(args, settings)
+    if args.retry_data is not None:
+        _error("--data du groupe import ne sert qu'avec --retry.")
+        return 1
     _error("Précisez la source de l'import : evaldojo import bench (voir --help).")
     return 1
 
 
-_STATUS_LABELS = {"committed": "importé", "failed": "refusé", "skipped": "sauté"}
+_STATUS_LABELS = {
+    "committed": "importé",
+    "failed": "refusé",
+    "skipped": "sauté",
+    "ignored": "ignoré",
+    "refused": "refusé",
+}
+_FAILING = {"failed", "refused"}
 
 
 def _print_folder_report(report: FolderReport) -> None:
+    if report.message is not None:
+        _print(f"{report.folder} : {_STATUS_LABELS[report.status]} ({report.message})")
+        return
     _print(
         f"{report.folder} : {_STATUS_LABELS[report.status]}, "
         f"{report.accepted} acceptée(s), {report.refused} refusée(s)"
@@ -107,16 +124,45 @@ def cmd_import_bench(args: argparse.Namespace, settings: Settings) -> int:
         reports = import_bench_judgments(
             source,
             SqlMeasureSession(engine),
+            SqlMeasureReader(engine),
             campaign_id=args.campaign,
             bench_commit=args.bench_commit,
             ancestry=ancestry,
+            replace=args.replace,
         )
     finally:
         engine.dispose()
     _print(f"Campagne {args.campaign} au commit {args.bench_commit} :")
     for report in reports:
         _print_folder_report(report)
-    return 1 if any(report.status == "failed" for report in reports) else 0
+    return 1 if any(report.status in _FAILING for report in reports) else 0
+
+
+def cmd_import_retry(args: argparse.Namespace, settings: Settings) -> int:
+    """``import --retry <lot>`` : rejoue le fichier corrigé d'un lot ``failed`` (AD-9)."""
+    if args.retry_data is None:
+        _error("--retry demande --data, la racine des données du banc.")
+        return 1
+    try:
+        ensure_database_ready(settings)
+    except DatabaseNotReadyError as error:
+        _error(str(error))
+        return 1
+    engine = create_db_engine(settings.database_path)
+    try:
+        reader = SqlMeasureReader(engine)
+        batch = batch_to_retry(reader, args.retry)
+        assert batch.campaign_id is not None and batch.bench_commit is not None
+        source = BenchDirectory(args.retry_data, batch.campaign_id, batch.bench_commit)
+        report = retry_judgment_batch(source, SqlMeasureSession(engine), reader, args.retry)
+    except (RetryError, BenchDataError) as error:
+        _error(str(error))
+        return 1
+    finally:
+        engine.dispose()
+    _print(f"Reprise du lot {args.retry} ({batch.relative_path}) :")
+    _print_folder_report(report)
+    return 1 if report.status in _FAILING else 0
 
 
 def _add_import_commands(subparsers: argparse._SubParsersAction) -> None:
@@ -139,6 +185,11 @@ def _add_import_commands(subparsers: argparse._SubParsersAction) -> None:
         type=Path,
         default=None,
         help="clone du banc : vérifie que code_commit est un ancêtre de --bench-commit",
+    )
+    bench.add_argument(
+        "--replace",
+        action="store_true",
+        help="remplace un lot importé dont les données ont changé sous le même --bench-commit",
     )
     bench.set_defaults(handler=cmd_import_bench)
 
@@ -163,6 +214,16 @@ def build_parser() -> argparse.ArgumentParser:
     backup.set_defaults(handler=cmd_backup)
 
     import_parser = commands.add_parser("import", help="importe des données dans la base")
+    import_parser.add_argument(
+        "--retry", metavar="LOT", default=None, help="rejoue le fichier corrigé d'un lot failed"
+    )
+    import_parser.add_argument(
+        "--data",
+        dest="retry_data",
+        type=Path,
+        default=None,
+        help="avec --retry : racine des données du banc, qui contient campaigns/",
+    )
     import_parser.set_defaults(handler=cmd_import_without_source)
     _add_import_commands(import_parser.add_subparsers(dest="import_kind", metavar="SOURCE"))
     return parser

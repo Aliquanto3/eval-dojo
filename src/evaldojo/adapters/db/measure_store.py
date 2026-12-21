@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import fields
 from typing import Any
 
-from sqlalchemy import Connection, Engine, Table, insert
+from sqlalchemy import Connection, Engine, Table, delete, insert, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 
@@ -39,6 +39,16 @@ def _row(record: Any) -> dict[str, Any]:
     if isinstance(record, Verdict | Label | Annotation):
         row["dedup_key"] = record.dedup_key
     return row
+
+
+# Lignes d'un lot, dans l'ordre de suppression (verdict avant son manifeste).
+_BATCH_ROWS = (
+    schema.verdict,
+    schema.label,
+    schema.annotation,
+    schema.calibration_report,
+    schema.judgment_manifest,
+)
 
 
 class SqlMeasureWriter:
@@ -84,6 +94,20 @@ class SqlMeasureWriter:
 
     def add_calibration_report(self, report: CalibrationReport) -> None:
         self._insert(schema.calibration_report, [report])
+
+    def delete_batch(self, batch_id: str, *, successor_id: str) -> None:
+        """Seule suppression du code (``--replace``, AD-9 ; test d'architecture)."""
+        execute = self._connection.execute
+        execute(
+            update(schema.item)
+            .where(schema.item.c.import_batch_id == batch_id)
+            .values(import_batch_id=successor_id)
+        )
+        for table in _BATCH_ROWS:
+            execute(delete(table).where(table.c.import_batch_id == batch_id))
+        removed = execute(delete(schema.import_batch).where(schema.import_batch.c.id == batch_id))
+        if removed.rowcount != 1:
+            raise MeasureConflictError(f"lot à remplacer introuvable : {batch_id}")
 
 
 class SqlMeasureSession:
