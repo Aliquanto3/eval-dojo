@@ -175,3 +175,4 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:59 · 10.1 · review · lancée (Opus, signatures du lecteur figées pour 10.4) · a11586e
 - 2026-12-21 01:59 · 10.4 · dev · fini (371 tests avec données réelles ; pilote : opus « 3 rejeux — 12 verdicts sur 875 (1,37 point) », opus vs opus-rationale 7/875, non interprétable — bruit non mesuré) · ad61bb8
 - 2026-12-21 01:59 · 10.4 · second-avis · lancé sur le diff propre à 10.4 (a11586e..ad61bb8) · ad61bb8
+- 2026-12-21 02:01 · 10.4 · second-avis · 1 medium (commit re-résolu à chaque appel : page pouvant mêler deux commits), 5 low ; revue après fusion de 10.1 · ad61bb8
