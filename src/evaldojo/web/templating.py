@@ -34,6 +34,16 @@ def format_points(value: Fraction | float, signed: bool = False, round_up: bool 
     return text.replace(".", ",").replace("-", "\u2212")
 
 
+def points_unit(value: Fraction | float, round_up: bool = False) -> str:
+    """« point » sous 2 points affichés (singulier français), « points » à partir de 2.
+
+    Décidé sur le nombre tel qu'``format_points`` l'affiche (même arrondi) : « 2,00 points »,
+    jamais « 2,00 point » pour une valeur arrondie à 2.
+    """
+    shown = format_points(value, round_up=round_up).replace(",", ".").replace("\u2212", "-")
+    return "point" if abs(Decimal(shown)) < 2 else "points"
+
+
 def create_template_env() -> Environment:
     env = Environment(
         loader=FileSystemLoader(TEMPLATES_DIR),
@@ -41,5 +51,6 @@ def create_template_env() -> Environment:
         undefined=StrictUndefined,
     )
     env.filters["points"] = format_points
+    env.filters["points_unit"] = points_unit
     env.globals["min_replays"] = MIN_REPLAYS
     return env

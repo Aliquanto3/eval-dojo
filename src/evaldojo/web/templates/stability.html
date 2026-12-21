@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Stabilité des juges — {{ campaign_id }}</title></head>
+<body>
+<h1>Stabilité des juges : {{ campaign_id }}</h1>
+{% if error %}
+<p class="notice">{{ error }}</p>
+{% elif complete is none %}
+<p class="notice">Aucune mesure complète pour la campagne « {{ campaign_id }} » : importez-la
+(<code>evaldojo import bench</code>) avec ses étiquettes et son rapport de calibration.</p>
+{% else %}
+<p class="source">Mesure lue : <code>{{ complete.bench_commit }}</code>, importée le
+  {{ complete.imported_at.strftime("%d/%m/%Y à %H:%M") }} UTC.</p>
+{% if not measured %}
+<p class="notice">Aucun juge de cette campagne n'a de bruit mesuré : tout écart y sera
+« non interprétable ».</p>
+{% endif %}
+<table class="judges">
+  <thead><tr><th>Juge</th><th>Bruit de test-retest</th></tr></thead>
+  <tbody>
+  {% for judge in judges %}
+  <tr><td class="judge-id">{{ judge.judge_id }}</td><td>{{ judge.label }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<h2>Comparer deux juges</h2>
+<form method="get" action="/campaigns/{{ campaign_id | urlencode }}/stability">
+  <label>Juge A <select name="a">
+    {% for judge in judges %}<option value="{{ judge.judge_id }}"{{ " selected" if judge.judge_id == a }}>{{ judge.judge_id }}</option>{% endfor %}
+  </select></label>
+  <label>Juge B <select name="b">
+    {% for judge in judges %}<option value="{{ judge.judge_id }}"{{ " selected" if judge.judge_id == b }}>{{ judge.judge_id }}</option>{% endfor %}
+  </select></label>
+  <button type="submit">Comparer</button>
+</form>
+{% if message %}<p class="notice">{{ message }}</p>{% endif %}
+{% if comparison %}
+<h3>{{ comparison.a }} contre {{ comparison.b }}</h3>
+<p class="comparison-count">Désaccord sur <code>replay_index = 0</code> :
+  {{ comparison.differing }} verdicts sur {{ comparison.compared }}
+  ({{ comparison.delta.value | points }} {{ comparison.delta.value | points_unit }}), items communs aux deux juges.</p>
+{% with delta = comparison.delta %}{% include "delta.html" %}{% endwith %}
+{% endif %}
+{% endif %}
+</body>
+</html>
