@@ -233,3 +233,87 @@ def test_no_metric_reads_the_calibration_report() -> None:
         assert not any(
             module.startswith(("evaldojo.adapters", "evaldojo.ports")) for module in modules
         )
+
+
+# --- Réimport (8.5) et complétude ------------------------------------------------------------
+
+
+def test_unchanged_report_is_ignored_modified_one_refused_then_replaced(
+    migrated: Path, bench: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_report(bench, report())
+    assert run_import(bench) == 0
+    ((old_id,),) = rows(
+        migrated,
+        "SELECT id FROM import_batch WHERE relative_path = ?".replace("?", repr(REPORT_PATH)),
+    )
+    capsys.readouterr()
+
+    assert run_import(bench) == 0
+    assert (
+        f"{REPORT_PATH} : ignoré (déjà importé sous ce bench_commit, même sha256)"
+        in capsys.readouterr().out
+    )
+    assert rows(migrated, "SELECT count(*) FROM calibration_report") == [(1,)]
+
+    changed = report()
+    changed["configurations"][2]["classes"]["tpr"] = 0.5
+    write_report(bench, changed)
+    assert run_import(bench) == 1
+    assert f"{REPORT_PATH} : refusé (données modifiées" in capsys.readouterr().out
+    assert rows(migrated, "SELECT count(*) FROM calibration_report") == [(1,)]
+
+    assert run_import(bench, "--replace") == 0
+    ((text, batch_id),) = rows(migrated, "SELECT report, import_batch_id FROM calibration_report")
+    assert json.loads(text)["configurations"][2]["classes"]["tpr"] == pytest.approx(0.5)
+    assert batch_id != old_id
+    assert rows(migrated, f"SELECT count(*) FROM import_batch WHERE id = '{old_id}'") == [(0,)]
+
+
+def test_failed_report_batch_is_retried(
+    migrated: Path, bench: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_report(bench, "{")
+    assert run_import(bench) == 1
+    ((failed_id,),) = rows(migrated, "SELECT id FROM import_batch WHERE status = 'failed'")
+    write_report(bench, report())
+    capsys.readouterr()
+    assert cli.main(["import", "--retry", failed_id, "--data", str(bench)]) == 0
+    assert f"Reprise du lot {failed_id} ({REPORT_PATH})" in capsys.readouterr().out
+    assert rows(migrated, "SELECT count(*) FROM calibration_report") == [(1,)]
+    assert rows(
+        migrated,
+        "SELECT status FROM import_batch WHERE relative_path = ? ORDER BY created_at".replace(
+            "?", repr(REPORT_PATH)
+        ),
+    ) == [
+        ("failed",),
+        ("committed",),
+    ]
+
+
+def test_latest_complete_commit_sees_the_campaign_after_a_real_import(
+    migrated: Path, bench: Path
+) -> None:
+    from evaldojo.adapters.db.engine import create_db_engine
+    from evaldojo.adapters.db.measure_reader import SqlMeasureReader
+
+    engine = create_db_engine(migrated)
+    try:
+        reader = SqlMeasureReader(engine)
+        write_labels(bench, [label_line(KEYS[0], True, "anael")])
+        assert run_import(bench) == 0
+        assert reader.latest_complete_commit(CAMPAIGN) is None  # pas encore de rapport
+
+        write_report(bench, report())
+        assert run_import(bench) == 0
+        complete = reader.latest_complete_commit(CAMPAIGN)
+        assert complete is not None and complete.bench_commit == BENCH_COMMIT
+
+        # Relire les étiquettes (ignorées) ou le rapport ne casse pas la complétude.
+        assert run_import(bench) == 0
+        assert reader.latest_complete_commit(CAMPAIGN) == complete
+        # Une campagne sans étiquettes (lot absent) n'est pas complète.
+        assert reader.latest_complete_commit("autre") is None
+    finally:
+        engine.dispose()
