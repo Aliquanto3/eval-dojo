@@ -46,6 +46,12 @@ class MeasureReader(Protocol):
         ``None`` si aucun ne l'est."""
         ...
 
+    def judge_ids(self, campaign_id: str, bench_commit: str | None = None) -> list[str]:
+        """Juges ayant des verdicts sous ce commit (par défaut le dernier commit complet),
+        par ordre alphabétique ; vide sans commit complet. Les rejeux sont rangés sous leur
+        juge de base (AD-21) : ils n'ajoutent aucun nom."""
+        ...
+
     def original_instrument_key(
         self, campaign_id: str, bench_commit: str, judge_id: str
     ) -> InstrumentKey | None:

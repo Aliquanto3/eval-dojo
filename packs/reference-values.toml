@@ -10,3 +10,10 @@ n_pairs = 6
 differing_per_pair = [9, 10, 10, 9, 9, 12]
 mean_differing = "59/6"   # 9,83 (9,8 arrondi)
 unstable_units = 18
+
+[wilson.twelve_of_twelve]
+description = "Intervalle de Wilson de 12 sur 12, à 95 % (z = 1,959964) ; borne haute 1"
+successes = 12
+n = 12
+z = 1.959963984540054
+lower = 0.7575            # ≈ 76 %, à 1e-4 près

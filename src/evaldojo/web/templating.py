@@ -34,6 +34,11 @@ def format_points(value: Fraction | float, signed: bool = False, round_up: bool 
     return text.replace(".", ",").replace("-", "\u2212")
 
 
+def points_unit(value: Fraction | float) -> str:
+    """« point » sous 2 points (singulier français), « points » au-delà."""
+    return "point" if abs(value) < Fraction(2, 100) else "points"
+
+
 def create_template_env() -> Environment:
     env = Environment(
         loader=FileSystemLoader(TEMPLATES_DIR),
@@ -41,5 +46,6 @@ def create_template_env() -> Environment:
         undefined=StrictUndefined,
     )
     env.filters["points"] = format_points
+    env.filters["points_unit"] = points_unit
     env.globals["min_replays"] = MIN_REPLAYS
     return env

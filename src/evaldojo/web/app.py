@@ -12,6 +12,7 @@ from evaldojo import __version__
 from evaldojo.adapters.db.migrations import schema_status
 from evaldojo.adapters.json_logging import close_logging, configure_logging
 from evaldojo.settings import Settings
+from evaldojo.web.stability import create_stability_router
 
 MIGRATE_HINT = "La base n'est pas à jour : lancez « evaldojo migrate »."
 
@@ -56,6 +57,8 @@ def create_app(settings: Settings) -> FastAPI:
         if not status.at_head:
             return JSONResponse({"status": "error", "detail": MIGRATE_HINT}, status_code=503)
         return JSONResponse({"status": "ok", "schema_revision": list(status.current)})
+
+    app.include_router(create_stability_router(settings))
 
     return app
 

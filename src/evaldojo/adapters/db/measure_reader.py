@@ -75,6 +75,21 @@ class SqlMeasureReader:
         """Dernier ``bench_commit`` où la campagne est complète, et sa date d'import."""
         return latest_complete(self._batches(_BATCH.c.campaign_id == campaign_id))
 
+    def judge_ids(self, campaign_id: str, bench_commit: str | None = None) -> list[str]:
+        if bench_commit is None:
+            complete = self.latest_complete_commit(campaign_id)
+            if complete is None:
+                return []
+            bench_commit = complete.bench_commit
+        query = (
+            select(_VERDICT.c.judge_id)
+            .where(_VERDICT.c.campaign_id == campaign_id, _VERDICT.c.bench_commit == bench_commit)
+            .distinct()
+            .order_by(_VERDICT.c.judge_id)
+        )
+        with self._engine.connect() as connection:
+            return [row[0] for row in connection.execute(query)]
+
     def original_instrument_key(
         self, campaign_id: str, bench_commit: str, judge_id: str
     ) -> InstrumentKey | None:
