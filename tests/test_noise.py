@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import os
 import tomllib
+from collections.abc import Iterator, Mapping
 from fractions import Fraction
 from pathlib import Path
 
 import pytest
 
-from evaldojo.adapters.ingest.bench import BenchDirectory
+import evaldojo.cli as cli
+from evaldojo.adapters.db.engine import create_db_engine
+from evaldojo.adapters.db.measure_reader import SqlMeasureReader
+from evaldojo.adapters.json_logging import close_logging
 from evaldojo.domain.metrics import InstrumentKeyMismatchError, Noise, Pass, test_retest_noise
 from tests.bench_fixture import BENCH_COMMIT, CAMPAIGN, KEYS, line_v1, manifest, write_folder
 
@@ -177,8 +181,11 @@ def test_no_common_usable_item_gives_none() -> None:
     assert test_retest_noise(all_invalid) is None
 
 
-def test_pilot_reader_keeps_a_judge_and_its_replay_under_one_key(tmp_path: Path) -> None:
-    """La clé lue suit AD-21 : ``config_hash`` et ``id`` du juge n'y entrent pas."""
+def test_pilot_reader_keeps_a_judge_and_its_replay_under_one_key(
+    tmp_path: Path, data_dir: Path
+) -> None:
+    """La clé lue suit AD-21 : ``config_hash`` et ``id`` du juge n'y entrent pas ; le rejeu
+    est donc rangé sous ``opus`` à l'import (story 10.1)."""
     write_folder(tmp_path, "opus", [line_v1(KEYS[0]), line_v1(KEYS[1], verdict=None, error="x")])
     replay = manifest("opus-replay")
     replay["blocking"]["judge"]["config_hash"] = "d" * 64
@@ -188,7 +195,8 @@ def test_pilot_reader_keeps_a_judge_and_its_replay_under_one_key(tmp_path: Path)
         [line_v1(KEYS[0], "opus-replay"), line_v1(KEYS[1], "opus-replay", verdict=None, error="x")],
         replay,
     )
-    passes = _passes(tmp_path, "opus")
+    with _imported(tmp_path, data_dir) as reader:
+        passes = reader.replay_passes(CAMPAIGN, BENCH_COMMIT, judge_id="opus")
     assert sorted(passes) == [0, 1]
     assert passes[0].verdicts == {KEYS[0]: "true", KEYS[1]: "invalid"}
     assert passes[0].verdicts == passes[1].verdicts
@@ -209,35 +217,49 @@ def test_noise_is_a_frozen_dataclass() -> None:
 BENCH_DATA = os.environ.get("QUALITY_BENCH_DATA")
 
 
-def _passes(data: Path, judge: str, campaign: str = CAMPAIGN) -> dict[int, Pass]:
-    """Passages d'un juge et de ses rejeux, lus par le lecteur de l'import (story 8.3) sous
-    ``<data>/campaigns/<campagne>/judgment-<juge>[-replay[-N]]/``. Clé d'instrument d'AD-21 :
-    ``(model_id, instrument_prompt_hash, rubric_version)`` ; le rang vient du nom du dossier."""
-    source = BenchDirectory(data, campaign, BENCH_COMMIT)
-    passes: dict[int, Pass] = {}
-    for ref in source.judgment_folders():
-        if (ref.replay_of or ref.judge_id) != judge:
-            continue
-        read = source.read_judgment_folder(ref, import_batch_id="noise")
-        assert read.failure is None, f"{ref.name} : {read.failure}"
-        assert read.refusals == (), f"{ref.name} : {read.refusals}"
-        (instrument,) = {
-            (v.model_id, v.instrument_prompt_hash, v.rubric_version) for v in read.verdicts
-        }
-        passes[ref.replay_index] = Pass(instrument, {v.item_key: v.value for v in read.verdicts})
-    return passes
+class _imported:
+    """Base migrée sous ``data_dir``, campagne importée de ``bench`` par ``evaldojo import
+    bench`` (stories 8.3 et 10.1) ; donne le lecteur dont ``replay_passes`` sort les passages."""
+
+    def __init__(self, bench: Path, data_dir: Path) -> None:
+        assert cli.main(["migrate"]) == 0
+        command = ["import", "bench", "--campaign", CAMPAIGN, "--bench-commit", BENCH_COMMIT]
+        assert cli.main([*command, "--data", str(bench)]) == 0
+        self.engine = create_db_engine(data_dir / "evaldojo.sqlite3")
+
+    def __enter__(self) -> SqlMeasureReader:
+        return SqlMeasureReader(self.engine)
+
+    def __exit__(self, *_: object) -> None:
+        self.engine.dispose()
 
 
-def _pilot_passes(judge: str) -> dict[int, Pass]:
+@pytest.fixture(scope="module")
+def pilot(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SqlMeasureReader]:
+    """Le pilote réel importé une fois dans une base temporaire (lecture seule du banc)."""
     assert BENCH_DATA is not None
-    return _passes(Path(BENCH_DATA), judge)
+    directory = tmp_path_factory.mktemp("pilot")
+    with pytest.MonkeyPatch.context() as patch:
+        data_dir = directory / "data"
+        patch.chdir(directory)
+        patch.setenv("EVALDOJO_DATA_DIR", str(data_dir))
+        try:
+            with _imported(Path(BENCH_DATA), data_dir) as reader:
+                yield reader
+        finally:
+            close_logging()
+
+
+def _pilot_passes(reader: SqlMeasureReader, judge: str) -> Mapping[int, Pass]:
+    return reader.replay_passes(CAMPAIGN, judge_id=judge)  # dernier commit complet (AD-7)
 
 
 @pytest.mark.skipif(
     not BENCH_DATA, reason="QUALITY_BENCH_DATA non défini (campagne pilot-20261017)"
 )
-def test_pilot_opus_noise_is_12_over_875() -> None:
-    noise = test_retest_noise(_pilot_passes("opus"))
+def test_pilot_opus_noise_is_12_over_875(pilot: SqlMeasureReader) -> None:
+    assert len(pilot.verdicts_for_metrics(CAMPAIGN, judge_id="opus")) == 875
+    noise = test_retest_noise(_pilot_passes(pilot, "opus"))
     assert noise is not None
     assert noise.value == Fraction(12, 875)
     assert noise.mean_differing == Fraction(59, 6)
@@ -247,7 +269,7 @@ def test_pilot_opus_noise_is_12_over_875() -> None:
 @pytest.mark.skipif(
     not BENCH_DATA, reason="QUALITY_BENCH_DATA non défini (campagne pilot-20261017)"
 )
-def test_pilot_gemini_decision_has_no_measured_noise() -> None:
-    passes = _pilot_passes("gemini-decision")
+def test_pilot_gemini_decision_has_no_measured_noise(pilot: SqlMeasureReader) -> None:
+    passes = _pilot_passes(pilot, "gemini-decision")
     assert sorted(passes) == [0, 1]
     assert test_retest_noise(passes) is None

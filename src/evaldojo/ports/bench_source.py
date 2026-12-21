@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from evaldojo.domain.measure import JudgmentManifest, Verdict
+from evaldojo.domain.measure import InstrumentKey, JudgmentManifest, Verdict
 
 
 class BenchDataError(RuntimeError):
@@ -44,6 +44,7 @@ class JudgmentFolderRead:
     file_sha256: str
     lines: int = 0
     manifest: JudgmentManifest | None = None
+    instrument_key: InstrumentKey | None = None
     verdicts: tuple[Verdict, ...] = ()
     refusals: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()

@@ -101,6 +101,8 @@ _FAILING = {"failed", "refused"}
 def _print_folder_report(report: FolderReport) -> None:
     if report.message is not None:
         _print(f"{report.folder} : {_STATUS_LABELS[report.status]} ({report.message})")
+        for warning in report.warnings:  # rejeu ignoré resté à part (story 10.1)
+            _print(f"  avertissement : {warning}")
         return
     _print(
         f"{report.folder} : {_STATUS_LABELS[report.status]}, "

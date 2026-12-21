@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from evaldojo.domain.dedup import dedup_key
 from evaldojo.domain.ids import new_id, utc_now
@@ -32,6 +32,15 @@ PAIRWISE_VALUES: tuple[str, ...] = ("A", "B", "tie", "invalid")
 HUMAN_VALUES: tuple[str, ...] = ("true", "false", "undecidable")
 BATCH_KINDS: tuple[str, ...] = ("bench", "annotation", "pack")
 BATCH_STATUSES: tuple[str, ...] = ("committed", "failed")
+
+
+class InstrumentKey(NamedTuple):
+    """Clé d'instrument d'un verdict (AD-7) : une série ne regroupe que des verdicts de même
+    clé, et un rejeu n'est rangé sous son juge de base qu'à clé égale (AD-21)."""
+
+    model_id: str | None
+    instrument_prompt_hash: str | None
+    rubric_version: str | None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -145,6 +154,10 @@ class Verdict:
             self.bench_commit or self.pack_id,
             self.replay_index,
         )
+
+    @property
+    def instrument_key(self) -> InstrumentKey:
+        return InstrumentKey(self.model_id, self.instrument_prompt_hash, self.rubric_version)
 
 
 @dataclass(frozen=True, kw_only=True)

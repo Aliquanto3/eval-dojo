@@ -21,7 +21,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from evaldojo.domain.hashing import canonical_json, sha256_canonical
-from evaldojo.domain.measure import JudgmentManifest, Verdict
+from evaldojo.domain.measure import InstrumentKey, JudgmentManifest, Verdict
 from evaldojo.ports.bench_source import BenchDataError, JudgmentFolderRead, JudgmentFolderRef
 
 CAMPAIGNS_DIR = "campaigns"
@@ -194,6 +194,16 @@ def rubric_version(blocking_set: ManifestSet) -> str:
     return f"{blocking_set.id}@{blocking_set.hash}"
 
 
+def manifest_instrument_key(manifest: ManifestV1) -> InstrumentKey:
+    """Clé d'instrument que porte chaque verdict du dossier (AD-7, AD-21)."""
+    judge = manifest.blocking.judge
+    if judge is None:
+        raise LineRefusedError("manifeste de jugement sans juge")
+    return InstrumentKey(
+        judge.model, instrument_prompt_hash(judge), rubric_version(manifest.blocking.set)
+    )
+
+
 def parse_timestamp(text: str, what: str) -> datetime:
     try:
         moment = datetime.fromisoformat(text)
@@ -269,8 +279,8 @@ def verdict_from_line(
         item_key=line.key,
         origin="bench_import",
         role="A",
-        # Identifiant entier : ce lot est au rang 0. Le rangement d'un rejeu sous son juge de
-        # base (suffixe retiré, rang N, clé d'instrument comparée) relève de CAP-10.
+        # Identifiant entier, rang 0 : ``app.ingest`` range un rejeu sous son juge de base
+        # (suffixe retiré, rang N) s'il a la clé d'instrument de l'original (AD-21, CAP-10).
         judge_id=judge.id,
         model_id=judge.model,
         model_version=line.model_version if v2 else None,
@@ -436,6 +446,7 @@ class _FolderReader:
             **base,
             lines=len(lines),
             manifest=record,
+            instrument_key=manifest_instrument_key(manifest),
             verdicts=tuple(verdicts),
             refusals=tuple(f"ligne {n} : {reason}" for n, reason in sorted(refusals)),
         )

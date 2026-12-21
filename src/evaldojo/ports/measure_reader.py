@@ -1,15 +1,19 @@
 """Port de lecture des lots d'import et des commits complets d'une campagne (AD-7, AD-9).
 
-Lecture seule : ``app.ingest`` s'en sert pour décider du réimport d'un fichier, les
-calculs pour choisir le commit d'une campagne (``latest_complete_commit``).
+Lecture seule : ``app.ingest`` s'en sert pour décider du réimport d'un fichier et du
+rangement d'un rejeu, les calculs pour choisir le commit d'une campagne
+(``latest_complete_commit``) et lire ses verdicts : ``verdicts_for_metrics`` pour tout
+calcul ponctuel, série ou comparaison, ``replay_passes`` pour le seul bruit de test-retest.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Protocol
 
 from evaldojo.domain.import_batches import CompleteCommit
-from evaldojo.domain.measure import ImportBatch
+from evaldojo.domain.measure import ImportBatch, InstrumentKey, Verdict
+from evaldojo.domain.metrics.noise import Pass
 
 
 class MeasureReader(Protocol):
@@ -40,4 +44,30 @@ class MeasureReader(Protocol):
     def latest_complete_commit(self, campaign_id: str) -> CompleteCommit | None:
         """Le dernier commit importé où la campagne est complète, avec sa date d'import ;
         ``None`` si aucun ne l'est."""
+        ...
+
+    def original_instrument_key(
+        self, campaign_id: str, bench_commit: str, judge_id: str
+    ) -> InstrumentKey | None:
+        """Clé d'instrument des verdicts ``replay_index = 0`` de ``judge_id`` importés sous ce
+        commit ; ``None`` si l'original n'y est pas importé (ou porte plusieurs clés)."""
+        ...
+
+    def verdicts_for_metrics(
+        self, campaign_id: str, bench_commit: str | None = None, *, judge_id: str
+    ) -> list[Verdict]:
+        """Verdicts d'un juge pour les calculs : ``replay_index = 0`` seulement (AD-7).
+
+        Tout calcul ponctuel, toute série et toute comparaison lisent les verdicts par cette
+        fonction, jamais la table : les rejeux n'y entrent pas. ``bench_commit`` vaut par
+        défaut le dernier commit complet de la campagne (liste vide s'il n'y en a aucun).
+        """
+        ...
+
+    def replay_passes(
+        self, campaign_id: str, bench_commit: str | None = None, *, judge_id: str
+    ) -> Mapping[int, Pass]:
+        """Passages d'un juge par ``replay_index`` (0, l'original, compris), pour
+        ``domain.metrics.test_retest_noise`` seul (AD-15). Même commit par défaut que
+        ``verdicts_for_metrics`` ; vide sans commit complet."""
         ...
