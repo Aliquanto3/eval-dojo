@@ -40,6 +40,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 - Arborescence et noms : ceux du socle (`src/evaldojo/{domain,ports,app,adapters,web}`, `cli.py`, `migrations/`) ; colonnes de `verdict` = AD-21 exactement (8.2).
 - Fonctions de dépôt nommées par les stories, à ne pas renommer : `latest_complete_commit` (8.5), `verdicts_for_metrics` et `replay_passes` (10.1).
 - Lecteurs de la base dans `adapters.db` (seul à importer `adapters.db.schema`) ; écriture par `SqlMeasureWriter` seul, appelé par `app.ingest` seul (8.2).
+- Réimport (8.5) : `app.ingest.reimport.decide(...)` puis `batch_transaction(session, batch, decision)` pour tout lot ; port de lecture `MeasureReader` (`latest_complete_commit`, `import_batch`, `committed_batch`).
 - `domain.hashing.sha256_canonical` (8.3) ; `domain.metrics.test_retest_noise` et `Noise` (10.2) ; `domain.metrics.Delta` et `web/templates/delta.html` (10.3) ; `domain.metrics.wilson` (10.4).
 - Avertissement d'import des rejeux jusqu'à 10.1 : texte exact « rejeu : pris en charge par CAP-10 ».
 
@@ -131,3 +132,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 00:55 · 8.3 · fusion · PR #18 MERGED · b024302
 - 2026-12-21 00:55 · 8.4 · dev · lancé (dev-story Sonnet, worktree s8.4) · b024302
 - 2026-12-21 00:55 · 8.5 · dev · lancé (dev-story Opus : suppression sous --replace, transactions ; worktree s8.5) · b024302
+- 2026-12-21 01:03 · 8.5 · dev · fini (243 tests, PR #19) · fd35299
+- 2026-12-21 01:03 · 8.5 · second-avis · lancé · fd35299
+- 2026-12-21 01:03 · 8.5 · décision · sha changé refusé sans lot failed ; --retry crée un nouveau lot et garde le lot failed en historique ; --replace rattache les items de l'ancien lot au nouveau ; labels.jsonl toujours relu à sha égal (AD-9), idempotent par dedup_key — à intégrer par 8.4 au rebase · fd35299
