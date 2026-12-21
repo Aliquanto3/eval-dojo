@@ -140,3 +140,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:05 · 10.2 · pilote · opus = 12/875 et gemini-decision = None vérifiés sur données réelles (77 tests ciblés verts) · b024302
 - 2026-12-21 01:05 · 8.5 · CI · verte (3 OS, run 50698315766) · fd35299
 - 2026-12-21 01:05 · 8.4 · dev · fini (270 tests ; pilote : 100 étiquettes acceptées, rapport importé, écarts au protocole 12 négatives sur 30 et 1 annotateur sur 3) · 3646423
+- 2026-12-21 01:07 · 8.5 · second-avis · 3 medium (--retry sans --bench-repo, date d'import qui bascule sous --replace, lots 8.4 absents), 4 low · fd35299
+- 2026-12-21 01:07 · 8.5 · review · lancée (Opus) · fd35299
