@@ -47,7 +47,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : V5, 10.1 en développement ; ensuite 10.4.
+- **Intention courante** : run terminé ; en attente d'Anaël (décisions à confirmer, release v0.1.0, ménage des worktrees).
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -181,3 +181,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 02:07 · 10.4 · rebase · sur a50b4f7 sans conflit, 32 tests ciblés verts avec données réelles ; PR #23 · 753ae1c
 - 2026-12-21 02:10 · 10.4 · CI · verte (3 OS, run 50705352603) · 753ae1c
 - 2026-12-21 02:10 · 10.4 · review · lancée (Opus, avec harmonisation de « point » dans delta.html) · 753ae1c
+- 2026-12-21 02:18 · 10.4 · review · acceptable, 1 Important corrigé (commit nommé passé à chaque lecture), 3 low corrigés, « point » harmonisé ; CI verte run 50706178464 ; page revérifiée sur le pilote réel par l'orchestrateur · af15266
+- 2026-12-21 02:18 · 10.4 · fusion · PR #23 MERGED · 98ab820
+- 2026-12-21 02:18 · run · fin · 10 stories fusionnées (8.1 à 8.6, 10.1 à 10.4) ; suite complète sur main avec données réelles : 388 tests verts ; 10.5 hors run ; release v0.1.0 en attente de l'accord d'Anaël · 98ab820
