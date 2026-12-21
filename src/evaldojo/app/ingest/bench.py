@@ -4,8 +4,10 @@ Chaque dossier ``judgment-<juge>/``, rejeu compris, forme un lot et une transact
 la campagne (``dataset``), le manifeste, les items nés des lignes, puis les verdicts. Un
 rejeu (``<id>-replay``, ``<id>-replay-N``) est rangé sous son juge de base, à son rang, si sa
 clé d'instrument égale celle de l'original importé au même ``bench_commit`` ; sinon il reste
-un juge à part, avec un avertissement qui nomme les deux clés (AD-21, CAP-10). Un juge de
-base qui a moins de 3 rejeux est signalé comme écart au protocole, sans refus (AD-9). Un lot
+un juge à part, avec un avertissement qui nomme les deux clés (AD-21, CAP-10) ; à la
+relance, un rejeu resté à part que son original désormais importé rangerait est signalé, et
+``--replace`` le range. Un juge qui a des rejeux, mais moins de 3 rangés sous lui, est
+signalé comme écart au protocole, sans refus (AD-9). Un lot
 refusé entier est enregistré ``failed`` avec son motif, sans aucune ligne ; les autres
 dossiers continuent. Un dossier déjà importé sous ce ``bench_commit`` est
 ignoré, refusé ou remplacé selon ``app.ingest.reimport`` (story 8.5).
@@ -13,7 +15,6 @@ ignoré, refusé ou remplacé selon ``app.ingest.reimport`` (story 8.5).
 
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass
 from dataclasses import replace as replace_fields
 from typing import Literal
@@ -74,28 +75,67 @@ def replay_mismatch_warning(
 def replay_without_original_warning(
     base: str, bench_commit: str, replay: InstrumentKey | None
 ) -> str:
+    # Original absent, refusé (lot failed) ou sans aucune ligne acceptée : aucune clé à
+    # comparer dans les deux cas.
     return (
-        f"rejeu importé comme juge à part : original « {base} » non importé au commit "
-        f"{bench_commit} (clé d'instrument du rejeu {key_text(replay)}, clé de l'original : "
-        f"aucune)"
+        f"rejeu importé comme juge à part : original « {base} » absent ou sans verdict "
+        f"importé au commit {bench_commit} (clé d'instrument du rejeu {key_text(replay)}, "
+        "clé de l'original : aucune)"
     )
 
 
-def few_replays_warning(count: int) -> str:
+def replay_left_apart_warning(base: str) -> str:
     return (
-        f"écart au protocole : moins de {MIN_REPLAYS} rejeux ({count} présent(s)), "
-        "bruit de test-retest non mesuré"
+        f"rejeu resté juge à part alors que son original « {base} » est maintenant importé "
+        "avec la même clé d'instrument : relancez avec --replace pour le ranger à son rang"
     )
+
+
+def few_replays_warning(base: str, count: int) -> str:
+    return (
+        f"écart au protocole : « {base} » a moins de {MIN_REPLAYS} rejeux rangés à son rang "
+        f"({count}), bruit de test-retest non mesuré"
+    )
+
+
+def protocol_checkpoints(folders: list[JudgmentFolderRef]) -> frozenset[str]:
+    """Chemins des dossiers après lesquels compter les rejeux d'un juge de base : le dernier
+    dossier (par rang) de chaque juge qui a au moins un dossier de rejeu.
+
+    Décision d'Anaël : un juge sans aucun dossier de rejeu n'est pas un écart au protocole
+    (la plupart des juges n'en ont pas) ; seul un juge qui a des rejeux, mais moins de 3
+    rangés sous lui, l'est (AD-9). Le compte porte sur les rejeux effectivement rangés
+    (même clé d'instrument que l'original), pas sur les dossiers : un rejeu mis à part ou
+    refusé ne compte pas, comme pour ``test_retest_noise``.
+    """
+    last: dict[str, JudgmentFolderRef] = {}
+    with_replays: set[str] = set()
+    for ref in folders:
+        group = ref.replay_of or ref.judge_id
+        if ref.replay_of is not None:
+            with_replays.add(group)
+        if group not in last or ref.replay_index >= last[group].replay_index:
+            last[group] = ref
+    return frozenset(last[group].relative_path for group in with_replays)
 
 
 def _protocol_warnings(
-    folder: JudgmentFolderRef, folders: list[JudgmentFolderRef]
+    folder: JudgmentFolderRef,
+    reader: MeasureReader,
+    *,
+    campaign_id: str,
+    bench_commit: str,
+    ranked: bool,
 ) -> tuple[str, ...]:
-    """Juge de base qui a des rejeux, mais moins de 3 : écart signalé sans refus (AD-9)."""
-    if folder.replay_index > 0:
-        return ()
-    count = Counter(ref.replay_of for ref in folders)[folder.judge_id]
-    return (few_replays_warning(count),) if 0 < count < MIN_REPLAYS else ()
+    """Rejeux rangés sous le juge de base à ce commit, ce dossier compris : moins de 3,
+    écart signalé sans refus (AD-9)."""
+    base = folder.replay_of or folder.judge_id
+    passes = reader.replay_passes(campaign_id, bench_commit, judge_id=base)
+    ranks = set(passes) - {0}
+    ranks.discard(folder.replay_index)  # ce dossier est seul à pouvoir occuper son rang
+    if ranked:
+        ranks.add(folder.replay_index)
+    return (few_replays_warning(base, len(ranks)),) if len(ranks) < MIN_REPLAYS else ()
 
 
 def _ranked(
@@ -121,6 +161,28 @@ def _ranked(
         for verdict in read.verdicts
     )
     return replace_fields(read, verdicts=verdicts), ()
+
+
+def _left_apart(
+    read: JudgmentFolderRead,
+    folder: JudgmentFolderRef,
+    reader: MeasureReader,
+    *,
+    campaign_id: str,
+    bench_commit: str,
+) -> bool:
+    """Rejeu déjà importé (même sha256) comme juge à part, que l'original désormais importé
+    à ce commit, de même clé d'instrument, rangerait à son rang (rejeu importé avant son
+    original : original refusé puis repris, ou ajouté plus tard)."""
+    base = folder.replay_of
+    if folder.replay_index == 0 or base is None or read.failure is not None:
+        return False
+    if not read.verdicts or read.instrument_key is None:
+        return False
+    original = reader.original_instrument_key(campaign_id, bench_commit, base)
+    if original != read.instrument_key:
+        return False
+    return folder.replay_index not in reader.replay_passes(campaign_id, bench_commit, judge_id=base)
 
 
 def _ancestry_warnings(
@@ -182,8 +244,10 @@ def import_judgment_folder(
     ancestry: CommitAncestry | None = None,
     replace: bool = False,
     retry_of: str | None = None,
-    protocol_warnings: tuple[str, ...] = (),
+    check_protocol: bool = False,
 ) -> FolderReport:
+    """Importe un dossier. ``check_protocol`` : dernier dossier d'un juge qui a des rejeux
+    (``protocol_checkpoints``), après lequel le compte des rejeux rangés est connu."""
     batch_id = new_id()
     read = source.read_judgment_folder(folder, import_batch_id=batch_id)
     decision = decide(
@@ -194,19 +258,34 @@ def import_judgment_folder(
         file_sha256=read.file_sha256,
         replace=replace,
     )
+    stay = {"campaign_id": campaign_id, "bench_commit": bench_commit}
+    if decision.action == "ignore" and _left_apart(read, folder, reader, **stay):
+        assert folder.replay_of is not None
+        if not replace:
+            return FolderReport(
+                folder=folder.name,
+                status="ignored",
+                message=decision.reason,
+                warnings=(replay_left_apart_warning(folder.replay_of),),
+            )
+        # --replace : le lot du rejeu mis à part est remplacé par le même contenu, rangé.
+        *older, previous = reader.committed_batches(campaign_id, bench_commit, read.relative_path)
+        decision = Decision(action="import", replaces=previous, replaces_older=tuple(older))
     if decision.action == "ignore":
         return FolderReport(folder=folder.name, status="ignored", message=decision.reason)
     if decision.action == "refuse":
         return FolderReport(folder=folder.name, status="refused", message=decision.reason)
     replay_warnings: tuple[str, ...] = ()
     if read.failure is None and read.manifest is not None:
-        read, replay_warnings = _ranked(
-            read, folder, reader, campaign_id=campaign_id, bench_commit=bench_commit
-        )
+        read, replay_warnings = _ranked(read, folder, reader, **stay)
+    # Rangé : ses verdicts portent son rang (un rejeu sans verdict n'occupe aucun rang).
+    ranked = folder.replay_index > 0 and bool(read.verdicts)
+    ranked = ranked and read.verdicts[0].replay_index == folder.replay_index
+    protocol = _protocol_warnings(folder, reader, **stay, ranked=ranked) if check_protocol else ()
     warnings = (
         *read.warnings,
         *replay_warnings,
-        *protocol_warnings,
+        *protocol,
         *_ancestry_warnings(read, ancestry, bench_commit),
         *(() if retry_of is None else (retry_warning(retry_of),)),
     )
@@ -271,6 +350,7 @@ def import_bench_judgments(
     """Importe chaque dossier de jugement de la campagne, dans l'ordre de ``source`` : un
     juge de base avant ses rejeux, ceux-ci par rang croissant (AD-9)."""
     folders = source.judgment_folders()
+    checkpoints = protocol_checkpoints(folders)
     return [
         import_judgment_folder(
             source,
@@ -281,7 +361,7 @@ def import_bench_judgments(
             bench_commit=bench_commit,
             ancestry=ancestry,
             replace=replace,
-            protocol_warnings=_protocol_warnings(folder, folders),
+            check_protocol=folder.relative_path in checkpoints,
         )
         for folder in folders
     ]
@@ -314,5 +394,5 @@ def retry_judgment_batch(
         ancestry=ancestry,
         replace=replace,
         retry_of=batch_id,
-        protocol_warnings=_protocol_warnings(folders[0], every),
+        check_protocol=folders[0].relative_path in protocol_checkpoints(every),
     )

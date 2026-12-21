@@ -158,28 +158,61 @@ def test_replay_folders_count_in_the_complete_campaign(
     assert complete is not None and complete.bench_commit == BENCH_COMMIT
 
 
-@pytest.mark.parametrize("replays", [1, 2])
+def _few(base: str, count: int) -> str:
+    return (
+        f"écart au protocole : « {base} » a moins de 3 rejeux rangés à son rang ({count}), "
+        "bruit de test-retest non mesuré"
+    )
+
+
+@pytest.mark.parametrize("replays", [0, 1, 2])
 def test_fewer_than_three_replays_is_a_protocol_warning_not_a_refusal(
     migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], replays: int
 ) -> None:
     root = tmp_path / "bench"
     _write_pass(root, "gemini")
-    for name in ("gemini-replay", "gemini-replay-2")[:replays]:
+    names = ("gemini-replay", "gemini-replay-2")[:replays]
+    for name in names:
         _write_pass(root, name)
     write_judge(root, "sans-rejeu")
     assert run_import(root) == 0
 
-    expected = f"écart au protocole : moins de 3 rejeux ({replays} présent(s)), bruit de "
-    expected += "test-retest non mesuré"
-    warnings = dict(rows(migrated, "SELECT relative_path, warnings FROM import_batch"))
-    assert json.loads(warnings[f"{PREFIX}gemini"]) == [expected]
-    # Un juge sans aucun rejeu et les rejeux eux-mêmes ne sont pas signalés.
-    assert json.loads(warnings[f"{PREFIX}sans-rejeu"]) == []
-    assert json.loads(warnings[f"{PREFIX}gemini-replay"]) == []
-    assert capsys.readouterr().out.count(f"  avertissement : {expected}") == 1
+    warnings = _judgment_warnings(migrated)
+    out = capsys.readouterr().out
+    if replays == 0:
+        # Décision d'Anaël : un juge sans aucun rejeu n'est pas un écart au protocole.
+        assert set(map(tuple, warnings.values())) == {()}
+        assert "écart au protocole" not in out
+    else:
+        # Signalé une fois, sur le dernier dossier du juge, quand le compte est connu.
+        expected = _few("gemini", replays)
+        assert warnings == {"gemini": [], "sans-rejeu": [], **{n: [] for n in names[:-1]}} | {
+            names[-1]: [expected]
+        }
+        assert out.count(f"  avertissement : {expected}") == 1
     assert rows(migrated, "SELECT count(*) FROM verdict WHERE judge_id = 'gemini'") == [
         (3 * (replays + 1),)
     ]
+
+
+def test_protocol_counts_ranked_replays_not_folders(
+    migrated: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Trois dossiers de rejeu, mais un mis à part (autre clé) et un refusé : un seul rejeu
+    rangé, donc écart au protocole (le bruit vaudra ``None``)."""
+    root = tmp_path / "bench"
+    _write_pass(root, "opus")
+    other = manifest("opus-replay")
+    other["blocking"]["judge"]["settings"]["max_attempts"] = 5
+    write_folder(root, "opus-replay", [line_v1(key, "opus-replay") for key in KEYS], other)
+    _write_pass(root, "opus-replay-2")
+    _write_pass(root, "opus-replay-3")
+    (root / "campaigns" / CAMPAIGN / "judgment-opus-replay-3" / "manifest.json").unlink()
+
+    assert run_import(root) == 1  # le rejeu 3 est refusé (lot failed)
+    expected = _few("opus", 1)
+    assert expected in _judgment_warnings(migrated)["opus-replay-3"]
+    assert f"  avertissement : {expected}" in capsys.readouterr().out
 
 
 def test_replay_with_another_instrument_key_is_a_separate_judge(
@@ -212,7 +245,8 @@ def test_replay_with_another_instrument_key_is_a_separate_judge(
     )
     warnings = dict(rows(migrated, "SELECT relative_path, warnings FROM import_batch"))
     assert json.loads(warnings[f"{PREFIX}opus-replay"]) == [expected]
-    assert json.loads(warnings[f"{PREFIX}opus-replay-2"]) == []
+    # Un seul rejeu rangé sous « opus » : écart au protocole, sur son dernier dossier.
+    assert json.loads(warnings[f"{PREFIX}opus-replay-2"]) == [_few("opus", 1)]
     assert f"  avertissement : {expected}" in out
 
 
@@ -234,12 +268,51 @@ def test_replay_without_imported_original_is_a_separate_judge(
         f"WHERE bench_commit = '{BENCH_COMMIT}' GROUP BY judge_id",
     ) == [("opus-replay-3", 0, "opus-replay-3")]
     expected = (
-        f"rejeu importé comme juge à part : original « opus » non importé au commit "
-        f"{BENCH_COMMIT} (clé d'instrument du rejeu ({MODEL}, {_key(manifest())[1]}, {RUBRIC}), "
-        "clé de l'original : aucune)"
+        f"rejeu importé comme juge à part : original « opus » absent ou sans verdict importé "
+        f"au commit {BENCH_COMMIT} (clé d'instrument du rejeu ({MODEL}, {_key(manifest())[1]}, "
+        f"{RUBRIC}), clé de l'original : aucune)"
     )
-    assert _judgment_warnings(migrated)["opus-replay-3"] == [expected]  # lot de BENCH_COMMIT
+    # Lot de BENCH_COMMIT ; aucun rejeu rangé sous « opus » : écart au protocole aussi.
+    assert _judgment_warnings(migrated)["opus-replay-3"] == [expected, _few("opus", 0)]
     assert f"  avertissement : {expected}" in out
+
+
+def test_replay_imported_before_its_original_is_flagged_then_ranked_by_replace(
+    migrated: Path, bench: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Original refusé au premier import, repris ensuite : ses rejeux, importés à part, le
+    restent à la relance (même sha256) avec un avertissement ; ``--replace`` les range."""
+    original = bench / "campaigns" / CAMPAIGN / "judgment-opus" / "manifest.json"
+    saved = original.read_text(encoding="utf-8")
+    original.unlink()
+    assert run_import(bench) == 1
+    failed = rows(migrated, f"SELECT id FROM import_batch WHERE relative_path = '{PREFIX}opus'")
+    original.write_text(saved, encoding="utf-8")
+    assert cli.main(["import", "--retry", failed[0][0], "--data", str(bench)]) == 0
+    capsys.readouterr()
+
+    assert run_import(bench) == 0
+    out = capsys.readouterr().out
+    for name in ("opus-replay", "opus-replay-2", "opus-replay-3"):
+        assert f"judgment-{name} : ignoré (déjà importé" in out
+    apart = "  avertissement : " + (
+        "rejeu resté juge à part alors que son original « opus » est maintenant importé avec "
+        "la même clé d'instrument : relancez avec --replace pour le ranger à son rang"
+    )
+    assert out.count(apart) == 3
+    assert rows(migrated, "SELECT count(*) FROM verdict WHERE judge_id = 'opus'") == [(3,)]
+
+    assert run_import(bench, "--replace") == 0
+    out = capsys.readouterr().out
+    assert apart not in out and "écart au protocole" not in out
+    assert rows(
+        migrated,
+        "SELECT judge_id, replay_index, count(*) FROM verdict GROUP BY judge_id, replay_index",
+    ) == [("opus", 0, 3), ("opus", 1, 3), ("opus", 2, 3), ("opus", 3, 3)]
+    assert run_import(bench) == 0  # plus rien à ranger ni à signaler
+    out = capsys.readouterr().out
+    assert apart not in out and "avertissement : rejeu" not in out
+    assert "écart au protocole" not in out
 
 
 def test_missing_rank_is_imported_without_rank_warning(
