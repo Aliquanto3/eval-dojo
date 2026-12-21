@@ -47,7 +47,7 @@ Noms, constantes, formats décidés tôt et envoyés par message aux agents en c
 ## Brief
 
 - **Tâche du run** : implémenter les stories 8.1 à 8.6 puis 10.1 à 10.4 d'`epics.md`, ordre 8.1 → 8.2 → 8.3 → 8.4 · 8.5 → 8.6 → 10.1 → 10.4.
-- **Intention courante** : V3, 8.4 et 8.5 en développement (cli.py et app/ingest partagés : la seconde rebase après fusion de la première).
+- **Intention courante** : V4, 8.6 en développement ; ensuite 10.1 puis 10.4.
 - **Plan des vagues restantes** : V0 à V7 ci-dessous.
 - **Artefacts utiles** : `epics.md`, SPEC du lot 1, socle d'architecture (AD-21 pour la correspondance banc → `verdict`, AD-15 et AR-N1 à AR-N5 pour le bruit).
 - **Pièges rencontrés** : —
@@ -154,3 +154,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:27 · 8.4 · review · acceptable, 2 Important corrigés (--replace remplace tous les lots du chemin, totaux de protocole par commit) ; taux null gardés (présents dans le rapport réel) ; CI verte run 50700767179 · 37731ad
 - 2026-12-21 01:27 · 8.4 · second-avis · relancé sur le seul correctif (touche la suppression de 8.5) · 37731ad
 - 2026-12-21 01:27 · 8.4 · décision · écarts au protocole comptés par bench_commit (une étiquette est rattachée à son commit, décision 8.2) · 37731ad
+- 2026-12-21 01:30 · 8.4 · second-avis · correctif sans high (suppressions limitées au triplet, rollback vérifié) ; 1 medium = question de spec (protocole par commit ou par campagne) · 37731ad
+- 2026-12-21 01:30 · 8.4 · fusion · PR #20 MERGED · 65faff4
+- 2026-12-21 01:30 · 8.6 · dev · lancé (dev-story Sonnet, worktree s8.6) · 65faff4
