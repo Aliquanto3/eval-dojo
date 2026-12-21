@@ -43,6 +43,13 @@ class MeasureWriter(Protocol):
 
     def add_calibration_report(self, report: CalibrationReport) -> None: ...
 
+    def delete_batch(self, batch_id: str, *, successor_id: str) -> None:
+        """``--replace`` seul (AD-9) : supprime les lignes du lot ``batch_id`` et le lot,
+        dans la transaction qui écrit son successeur, déjà ajouté ; les items nés du lot
+        sont rattachés à ``successor_id``. Lève ``MeasureConflictError`` si le lot n'existe
+        plus."""
+        ...
+
 
 class MeasureConflictError(RuntimeError):
     """La base refuse l'écriture (contrainte violée) ; la transaction est annulée."""

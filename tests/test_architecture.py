@@ -238,7 +238,9 @@ SQL_WRITE_NAMES = frozenset({"insert", "update", "delete"})
 def _writer_methods() -> set[str]:
     from evaldojo.ports.measure_store import MeasureWriter
 
-    return {name for name in vars(MeasureWriter) if name.startswith("add_")}
+    return {
+        name for name in vars(MeasureWriter) if name.startswith("add_") or name == "delete_batch"
+    }
 
 
 def _measure_tables() -> tuple[str, ...]:
@@ -470,6 +472,73 @@ def test_measure_write_rule_catches_violations(module: str, source: str) -> None
 )
 def test_measure_write_rule_accepts_allowed_code(module: str, source: str) -> None:
     assert measure_write_violations({module: source}) == []
+
+
+# --- AD-9 : --replace est le seul cas de suppression (story 8.5) ------------------------------
+
+DELETE_CALLS = frozenset({"delete", "delete_batch", "exec_driver_sql"})
+TEXTUAL_DELETE = re.compile(r"\b(?:delete\s+from|drop\s+table|truncate)\b", re.IGNORECASE)
+ALLOWED_DELETIONS = {
+    "evaldojo.adapters.db.measure_store.SqlMeasureWriter.delete_batch : delete",
+    "evaldojo.app.ingest.reimport.batch_transaction : delete_batch",
+}
+
+
+def deletion_sites(sources: dict[str, str]) -> set[str]:
+    """``module.fonction : appel`` de chaque suppression : appel nommé ``delete``,
+    ``delete_batch`` ou ``exec_driver_sql`` (alias d'import compris), ou SQL textuel
+    ``DELETE FROM``."""
+    sites: set[str] = set()
+
+    def visit(node: ast.AST, scope: str, aliases: dict[str, str]) -> None:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            scope = f"{scope}.{node.name}"
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            name = aliases.get(name, name)
+            if name in DELETE_CALLS:
+                sites.add(f"{scope} : {name}")
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if TEXTUAL_DELETE.search(node.value):
+                sites.add(f"{scope} : SQL {node.value[:40]!r}")
+        for child in ast.iter_child_nodes(node):
+            visit(child, scope, aliases)
+
+    for module, source in sources.items():
+        tree = ast.parse(source)
+        aliases = {
+            alias.asname: alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+            if alias.asname is not None
+        }
+        visit(tree, module, aliases)
+    return sites
+
+
+def test_replace_is_the_only_deletion() -> None:
+    sources = {
+        _module_name(path): path.read_text(encoding="utf-8")
+        for path in sorted(PACKAGE.rglob("*.py"))
+    }
+    assert deletion_sites(sources) == ALLOWED_DELETIONS
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def purge(c):\n    c.execute(delete(schema.verdict))",
+        "def purge(c):\n    c.execute(text('DELETE FROM label'))",
+        "def purge(c):\n    c.exec_driver_sql('select 1')",
+        "def again(w):\n    w.delete_batch('x', successor_id='y')",
+        "from sqlalchemy import delete as purge\ndef p(c):\n    c.execute(purge(schema.label))",
+        "SQL = 'drop table item'",
+    ],
+)
+def test_deletion_rule_catches_other_deletions(source: str) -> None:
+    assert deletion_sites({"evaldojo.adapters.db.reports": source}) != set()
 
 
 # --- Identifiants uuid7 et dates UTC --------------------------------------------------------
