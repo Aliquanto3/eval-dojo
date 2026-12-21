@@ -157,3 +157,5 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:30 · 8.4 · second-avis · correctif sans high (suppressions limitées au triplet, rollback vérifié) ; 1 medium = question de spec (protocole par commit ou par campagne) · 37731ad
 - 2026-12-21 01:30 · 8.4 · fusion · PR #20 MERGED · 65faff4
 - 2026-12-21 01:30 · 8.6 · dev · lancé (dev-story Sonnet, worktree s8.6) · 65faff4
+- 2026-12-21 01:37 · 8.6 · dev · fini (332 tests ; pilote : 2 acceptées, 1 refusée pour incohérence avec le banc ; PR #21) · 9669c40
+- 2026-12-21 01:37 · 8.6 · second-avis · lancé · 9669c40
