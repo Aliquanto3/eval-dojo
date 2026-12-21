@@ -151,3 +151,6 @@ Une ligne par étape : `- AAAA-MM-JJ HH:MM · story · étape · résultat · co
 - 2026-12-21 01:22 · 8.4 · CI · verte (3 OS, run 50699968846) · fad1a3a
 - 2026-12-21 01:22 · 8.4 · second-avis · 1 high (--replace des étiquettes après relectures incrémentales → UNIQUE violé), 2 medium (totaux de protocole tous commits confondus, taux null acceptés), 3 low · fad1a3a
 - 2026-12-21 01:22 · 8.4 · review · lancée (Opus) · fad1a3a
+- 2026-12-21 01:27 · 8.4 · review · acceptable, 2 Important corrigés (--replace remplace tous les lots du chemin, totaux de protocole par commit) ; taux null gardés (présents dans le rapport réel) ; CI verte run 50700767179 · 37731ad
+- 2026-12-21 01:27 · 8.4 · second-avis · relancé sur le seul correctif (touche la suppression de 8.5) · 37731ad
+- 2026-12-21 01:27 · 8.4 · décision · écarts au protocole comptés par bench_commit (une étiquette est rattachée à son commit, décision 8.2) · 37731ad
