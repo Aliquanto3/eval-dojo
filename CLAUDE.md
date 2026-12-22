@@ -8,7 +8,7 @@ Développement du lot 1 (BMAD : `_bmad/`, sorties dans `_bmad-output/`). Stack e
 ## Conventions
 - Le processus de développement suit la méthode BMAD. Documents en français.
 - Code et identifiants en anglais, textes d'interface et contenus pédagogiques en français par défaut.
-- Si la stack est Python : `uv` pour tout (`uv add`, `uv run`), jamais pip ; `ruff` et `pytest`.
+- Python : `uv` pour tout (`uv add`, `uv run`), jamais pip ; `ruff` et `pytest`.
 
 ## Commandes
 - Installation : `uv sync` ; application : `uv run evaldojo --help` (`serve`, `migrate`, `backup`, `import`).
