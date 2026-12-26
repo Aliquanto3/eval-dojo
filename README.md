@@ -1,6 +1,6 @@
 # EvalDojo
 
-> **Statut : en spécification.** Rien n'est encore utilisable.
+> **Statut : en développement.** Version publiée : [v0.1.0](https://github.com/Aliquanto3/eval-dojo/releases/tag/v0.1.0) (2026-12-21). Elle importe une campagne d'évaluation et mesure la stabilité des LLM juges, en ligne de commande et dans une première page web locale. Les parcours pédagogiques décrits ci-dessous ne sont pas encore disponibles.
 
 Application pédagogique pour apprendre à évaluer l'IA générative, en pratique :
 
@@ -18,7 +18,7 @@ Le projet suit la méthode [BMAD](https://github.com/bmad-code-org/BMAD-METHOD) 
 
 ## English summary
 
-EvalDojo is a teaching app, in the specification phase, for learning how to evaluate generative AI: evaluation pipelines, LLM-as-a-judge, evaluation datasets, RAG and AI search evaluation, and data and evaluation for LLM fine-tuning.
+EvalDojo is a teaching app, in development, for learning how to evaluate generative AI: evaluation pipelines, LLM-as-a-judge, evaluation datasets, RAG and AI search evaluation, and data and evaluation for LLM fine-tuning. Version 0.1.0 imports an evaluation campaign and measures how stable LLM judges are; the learning paths are not available yet.
 
 ## Licence
 
